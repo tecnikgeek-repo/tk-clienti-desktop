@@ -1,0 +1,47 @@
+tk-clienti per Linux — installazione
+=================================
+
+Funziona su Ubuntu 22.04 o più recente (e sulle distribuzioni simili), computer a 64 bit (x86_64).
+
+1. Scarica il file «tk-clienti-<versione>-linux-x86_64.AppImage» e mettilo dove vuoi tenerlo,
+   per esempio nella cartella «Applicazioni» della tua home.
+2. Rendilo avviabile: tasto destro sul file → Proprietà → attiva «Esegui come programma»
+   (oppure da Terminale: chmod +x tk-clienti-*.AppImage).
+3. Aprilo con un doppio clic. Al primo avvio tk-clienti si aggiunge da solo al menu delle applicazioni,
+   con la sua icona: dalla volta dopo lo trovi lì.
+
+Se non si apre e il Terminale dice che manca FUSE: sudo apt install fuse3 (su Ubuntu c'è già).
+
+CON IL TELEFONO
+Metti tre file in una cartella di Dropbox, Google Drive o OneDrive sincronizzata sul computer e
+collegali in Impostazioni: il listino (Excel .xlsx o CSV), clienti.json e preventivi.json. Nell'app
+tk-clienti per Android e iPhone collega gli stessi file: clienti, listino e preventivi restano uguali.
+Ogni modifica si salva nel file dopo 2 minuti e sempre alla chiusura; tornando sulla finestra
+tk-clienti rilegge i file se il telefono li ha cambiati. F5 sincronizza tutto subito.
+
+CON TK-NOTE
+Se c'è anche tk-note sul computer, dal preventivo «PDF in tk-note» e «Conto in tk-note» mandano il
+PDF e il conto da incassare nella cartella del cliente; da tk-note si può chiedere un preventivo.
+
+Cosa resta sul computer
+- Clienti, articoli, preventivi e impostazioni: ~/.local/share/tk-clienti
+- Aggiornamenti: tk-clienti sostituisce da solo il file AppImage con la versione nuova (firmata).
+- Per togliere tutto: cancella il file AppImage (la voce del menu sparisce) e la cartella
+  ~/.local/share/tk-clienti.
+
+Cosa va in rete
+- Nessun servizio di terzi: i file collegati li sincronizza il programma di Dropbox, Drive o OneDrive
+  che hai già sul computer; tk-clienti legge e scrive solo quei tre file.
+- pietrodefilippis.it: controllo degli aggiornamenti; statistiche anonime solo se le permetti
+  (nome, versione, sistema e un codice casuale, una volta al giorno; si cambiano in Informazioni).
+
+Licenza
+tk-clienti è software libero: GNU Affero General Public License v3.0 (AGPL-3.0), senza alcuna garanzia.
+Tutte le funzioni per tutti; una donazione è libera e non sblocca nulla.
+Codice sorgente: https://github.com/tecnikgeek-repo/tk-clienti-desktop
+Licenze dei componenti (Python, Qt, Roboto…): nel programma, Informazioni → Licenze e codice
+sorgente.
+Il nome tk-clienti e il logo non sono coperti dalla licenza (AGPL sez. 7): una versione modificata deve
+avere un nome diverso.
+
+Creato da TecnikGeek — https://pietrodefilippis.it

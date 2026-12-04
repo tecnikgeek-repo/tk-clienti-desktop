@@ -1,0 +1,47 @@
+tk-clienti per Mac — installazione
+===============================
+
+1. Trascina «tk-clienti» sulla cartella «Applicazioni».
+2. Apri tk-clienti da Applicazioni (o da Launchpad).
+
+CON IL TELEFONO
+Metti tre file in una cartella di Dropbox, Google Drive o OneDrive sincronizzata sul computer e
+collegali in Impostazioni: il listino (Excel .xlsx o CSV), clienti.json e preventivi.json. Nell'app
+tk-clienti per Android e iPhone collega gli stessi file: clienti, listino e preventivi restano uguali.
+Ogni modifica si salva nel file dopo 2 minuti e sempre alla chiusura; tornando sulla finestra
+tk-clienti rilegge i file se il telefono li ha cambiati. F5 sincronizza tutto subito.
+
+CON TK-NOTE
+Se c'è anche tk-note sul computer, dal preventivo «PDF in tk-note» e «Conto in tk-note» mandano il
+PDF e il conto da incassare nella cartella del cliente; da tk-note si può chiedere un preventivo.
+
+Cosa resta sul Mac
+- Clienti, articoli, preventivi e impostazioni: Libreria → Application Support → tk-clienti.
+
+Cosa va in rete
+- Nessun servizio di terzi: i file collegati li sincronizza il programma di Dropbox, Drive o OneDrive
+  che hai già sul computer; tk-clienti legge e scrive solo quei tre file.
+- pietrodefilippis.it: controllo degli aggiornamenti; statistiche anonime solo se le permetti
+  (nome, versione, sistema e un codice casuale, una volta al giorno; si cambiano in Informazioni).
+
+PRIMO AVVIO
+L'app non è firmata con un certificato Apple, quindi al primo avvio macOS può bloccarla
+("impossibile verificare lo sviluppatore" oppure "l'app è danneggiata").
+
+  • Apri Impostazioni di Sistema → Privacy e sicurezza, scorri in basso e premi
+    «Apri comunque» accanto a tk-clienti, poi conferma.
+
+  • In alternativa, da Terminale:
+        xattr -dr com.apple.quarantine "/Applications/tk-clienti.app"
+
+Serve farlo una sola volta.
+
+Licenza
+tk-clienti è software libero: GNU Affero General Public License v3.0 (AGPL-3.0), senza alcuna garanzia.
+Tutte le funzioni per tutti; una donazione è libera e non sblocca nulla.
+Codice sorgente: https://github.com/tecnikgeek-repo/tk-clienti-desktop
+Licenze dei componenti: dentro l'app (Contents/Resources/licenze) e in Informazioni → Licenze e codice sorgente.
+Il nome tk-clienti e il logo non sono coperti dalla licenza (AGPL sez. 7): una versione modificata deve
+avere un nome diverso.
+
+Creato da TecnikGeek — https://pietrodefilippis.it

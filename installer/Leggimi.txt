@@ -1,0 +1,44 @@
+tk-clienti - clienti, listino con magazzino e preventivi in PDF
+===============================================================
+
+COME SI USA
+1. Estrai questa cartella dove vuoi (Documenti, Desktop, anche una pennetta USB).
+2. Doppio clic su "Avvia tk-clienti.cmd" la prima volta. Al primo avvio compare nella cartella
+   l'icona "tk-clienti": da lì in poi usa quella. Se sposti la cartella, riavvia dal .cmd.
+3. "Nuovo cliente" e "Nuovo preventivo" in alto; in "Magazzino" il listino con prezzi e giacenze;
+   dal preventivo salvi il PDF, lo stampi o lo mandi su WhatsApp o per email.
+
+CON IL TELEFONO
+Metti tre file in una cartella di Dropbox, Google Drive o OneDrive sincronizzata sul computer e
+collegali in Impostazioni: il listino (Excel .xlsx o CSV), clienti.json e preventivi.json. Nell'app
+tk-clienti per Android e iPhone collega gli stessi file: clienti, listino e preventivi restano uguali.
+Ogni modifica si salva nel file dopo 2 minuti e sempre alla chiusura; tornando sulla finestra
+tk-clienti rilegge i file se il telefono li ha cambiati. F5 sincronizza tutto subito.
+
+CON TK-NOTE
+Se c'è anche tk-note sul computer, dal preventivo «PDF in tk-note» e «Conto in tk-note» mandano il
+PDF e il conto da incassare nella cartella del cliente; da tk-note si può chiedere un preventivo.
+
+COSA RESTA SUL COMPUTER
+- Tutto nella cartella "Dati", accanto ad "app": clienti, articoli, preventivi e impostazioni.
+- Gli aggiornamenti automatici sostituiscono solo la cartella "app": "Dati" non viene toccata.
+
+COSA VA IN RETE
+- Nessun servizio di terzi: i file collegati li sincronizza il programma di Dropbox, Drive o OneDrive
+  che hai già sul computer; tk-clienti legge e scrive solo quei tre file.
+- pietrodefilippis.it: controllo degli aggiornamenti; statistiche anonime solo se le permetti
+  (nome, versione, sistema e un codice casuale, una volta al giorno; si cambiano in Informazioni).
+
+SE WINDOWS BLOCCA L'AVVIO
+Tasto destro sul file ZIP scaricato -> Proprieta' -> spunta "Sblocca" -> OK, poi estrai di nuovo.
+
+LICENZA
+tk-clienti è software libero: GNU Affero General Public License v3.0 (AGPL-3.0), senza alcuna
+garanzia. Tutte le funzioni per tutti; una donazione è libera e non sblocca nulla.
+Codice sorgente: https://github.com/tecnikgeek-repo/tk-clienti-desktop
+Licenze dei componenti inclusi: cartella "app\licenze" (e Informazioni -> Licenze e codice sorgente).
+Il nome tk-clienti e il logo non sono coperti dalla licenza (AGPL sez. 7): una versione
+modificata deve avere un nome diverso.
+
+Sviluppato da TecnikGeek - https://pietrodefilippis.it
+Termini: https://pietrodefilippis.it/termini-e-condizioni/
