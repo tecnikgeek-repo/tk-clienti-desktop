@@ -65,10 +65,13 @@ class PaginaHome(Pagina):
 
     def riempi(self):
         a, imp = self.ctx.archivio, self.ctx.impostazioni
-        from tkclienti.coppia import riquadro_arrivo
+        from tkclienti.coppia import riquadro_arrivo, riquadro_sapevi
         arrivo = riquadro_arrivo(self.ctx)  # arrivato da tk-note su un altro dispositivo
         if arrivo is not None:
             self.corpo.addWidget(arrivo)
+        sapevi = riquadro_sapevi(self.ctx)  # «Lo sapevi che…» se tk-note non c'è da nessuna parte
+        if sapevi is not None:
+            self.corpo.addWidget(sapevi)
         nascoste = imp.cifre_nascoste
         self.b_cifre.setText("Mostra le cifre" if nascoste else "Nascondi le cifre")
         self.b_cifre.setIcon(ic("occhio" if nascoste else "occhio-chiuso", NAVY, 18))

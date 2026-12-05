@@ -346,3 +346,57 @@ def card_in_coppia(ctx):
     if not qui and not altrove:
         v.addWidget(pulsante("Scaricala", lambda: apri_url(PAGINA_SOFTWARE), "scarica", "accento", "#ffffff"))
     return k
+
+
+# ───────────────────────── «Lo sapevi che…» ─────────────────────────
+
+def sapevi_da_mostrare(ctx):
+    """Se tk-note non c'è da nessuna parte, dopo 3 giorni d'uso (regola in tk_coppia_nuvola.py, uguale nelle app)."""
+    imp = ctx.impostazioni
+    altra_ce = tk_coppia.installato(TK_NOTE) or bool(imp.drive and nuvola.presenze(imp))
+    return nuvola.sapevi_da_mostrare(imp, altra_ce)
+
+
+def chiudi_sapevi(ctx, mai=False):
+    nuvola.sapevi_chiuso(ctx.impostazioni, mai)
+    ctx.aggiorna_tutto()
+
+
+def scarica_dal_sapevi(ctx):
+    from tkclienti.comuni import apri_url
+    apri_url(PAGINA_SOFTWARE)
+    chiudi_sapevi(ctx)
+
+
+def riquadro_sapevi(ctx):
+    """In Panoramica: «Lo sapevi che…» con «Scaricala» e «Non mostrarlo più» (None se non va mostrato)."""
+    if not sapevi_da_mostrare(ctx):
+        return None
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+    from tkclienti import ACCENTO
+    from tkclienti.grafica import NAVY, ic, pulsante
+    w = QWidget(objectName="sapevi")
+    w.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    w.setStyleSheet("QWidget#sapevi { background:rgba(37,99,235,.10); border-radius:14px; }")
+    v = QVBoxLayout(w)
+    v.setContentsMargins(16, 10, 10, 12)
+    v.setSpacing(8)
+    h = QHBoxLayout()
+    h.setSpacing(10)
+    i = QLabel()
+    i.setPixmap(ic("info", ACCENTO, 22).pixmap(22, 22))
+    i.setStyleSheet("background:transparent;")
+    h.addWidget(i, 0, Qt.AlignmentFlag.AlignTop)
+    t = QLabel("Lo sapevi che tk-clienti lavora in coppia con tk-note? Il PDF del preventivo finisce da solo nella cartella del cliente e diventa un conto da incassare.", wordWrap=True)
+    t.setStyleSheet(f"color:{NAVY}; font-size:13.5px; font-weight:700; background:transparent;")
+    h.addWidget(t, 1)
+    h.addWidget(pulsante("", lambda: chiudi_sapevi(ctx), "chiudi", "", tip="Chiudi"), 0, Qt.AlignmentFlag.AlignTop)
+    v.addLayout(h)
+    b = QHBoxLayout()
+    b.setContentsMargins(32, 0, 0, 0)
+    b.addWidget(pulsante("Scaricala", lambda: scarica_dal_sapevi(ctx), "", "accento", "#ffffff"))
+    b.addWidget(pulsante("Non mostrarlo più", lambda: chiudi_sapevi(ctx, True)))
+    b.addStretch(1)
+    v.addLayout(b)
+    return w
