@@ -15,6 +15,7 @@ from tkclienti.formati import MESI_BREVI, data_ora, euro, leggi_numero, percentu
 from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_500, NAVY, NAVY_3, ROSSO, avviso, conferma, mini,
                                pulsante)
 from tkclienti.modelli import BASE_IMPONIBILE, BASE_TOTALE, ConfigCommissione, Intestazione, commissione_preventivo
+from tkclienti import tk_coppia_nuvola as nuvola
 from tkclienti.util import cartella_documenti_utente
 
 
@@ -362,10 +363,10 @@ class PaginaImpostazioni(Pagina):
             v.addWidget(info_riga("Account", imp.drive_account))
         v.addWidget(info_riga("Stato", "Sto sincronizzando…" if r.in_corso else (r.esito or "—")))
         ultima = intero("drive_ultima")
-        v.addWidget(info_riga("Ultima volta", data_ora(ultima) if ultima else "—"))
+        v.addWidget(info_riga("Ultima volta", nuvola.data_ora_coppia(ultima) if ultima else "—"))
         altri, ultimo = intero("drive_altri"), intero("drive_ultimo_altri")
         v.addWidget(info_riga("Altri dispositivi", "nessuno: collega gli altri con la stessa email" if altri == 0 else
-                              f"{altri}" + (f", ultimo invio {data_ora(ultimo)}" if ultimo else "")))
+                              f"{altri}" + (f", ultimo invio {nuvola.data_ora_coppia(ultimo)}" if ultimo else "")))
         if r.esito.startswith("Ricollega"):
             v.addWidget(pulsante("Ricollega Google Drive", ctx.collega_drive, "collega", "accento", "#ffffff"))
         b = QHBoxLayout()
