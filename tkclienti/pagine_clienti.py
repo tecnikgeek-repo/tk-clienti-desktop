@@ -56,7 +56,6 @@ class PaginaHome(Pagina):
         self.l_sotto.setText("Clienti, listino e preventivi")
         self.b_cifre = pulsante("", self._cifre, "occhio", "")
         self.azioni.addWidget(self.b_cifre)
-        self.azioni.addWidget(pulsante("Sincronizza", ctx.sincronizza_tutto, "aggiorna", "", tip="Sincronizza (F5)"))
 
     def _cifre(self):
         imp = self.ctx.impostazioni

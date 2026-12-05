@@ -317,19 +317,11 @@ def riquadro_arrivo(ctx):
 
 def card_in_coppia(ctx):
     """Impostazioni: dov'è tk-note, l'ultimo messaggio mandato e ricevuto, «Scaricala» se manca."""
-    from tkclienti.comuni import apri_url, card, info_riga, titolo_card
     from tkclienti.formati import data_ora
-    from tkclienti.grafica import pulsante
-    from tkclienti import ACCENTO
-    from PySide6.QtWidgets import QLabel
+    from tkclienti.grafica import apri_url, card, descrizione as testo, info_riga, pulsante, titolo_card
     imp = ctx.impostazioni
     k, v = card()
-    v.addLayout(titolo_card("In coppia con tk-note", "scambia", ACCENTO))
-
-    def testo(t):
-        l = QLabel(t, wordWrap=True)
-        l.setStyleSheet("color:#64748b; font-size:12.5px; font-weight:600;")
-        return l
+    v.addLayout(titolo_card("In coppia con tk-note", "scambia"))
     v.addWidget(testo("Il PDF del preventivo va nella cartella del cliente in tk-note e diventa un conto da incassare."))
     qui = tk_coppia.installato(TK_NOTE)
     altrove = nuvola.presenze(imp) if imp.drive else []

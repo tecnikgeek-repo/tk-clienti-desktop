@@ -286,14 +286,18 @@ class PaginaImpostazioni(Pagina):
             self.campi[chiave] = Campo(et, str(it.get(chiave) or ""), righe=righe, maiuscolo=maiusc)
         # commissione e intestazione si costruiscono una volta sola (i campi non si perdono); le card dei file si
         # rifanno a ogni aggiornamento
+        # stesso ordine di tk-note: Google Drive e «In coppia» in alto a sinistra, poi le card del programma
         w, (sx, dx) = colonne(1, 1)
+        self.box_su = QVBoxLayout()
+        self.box_su.setSpacing(12)
+        sx.addLayout(self.box_su)
         sx.addWidget(self._card_commissione())
         self.box_listino = QVBoxLayout()
         sx.addLayout(self.box_listino)
-        sx.addWidget(self._card_intestazione())
         self.box_dati = QVBoxLayout()
         self.box_dati.setSpacing(12)
         dx.addLayout(self.box_dati)
+        dx.addWidget(self._card_intestazione())
         self.corpo.addWidget(w)
         self.corpo.addStretch(1)
 
@@ -307,6 +311,7 @@ class PaginaImpostazioni(Pagina):
             it = imp.intestazione.per_json()
             for k, c in self.campi.items():
                 c.imposta(str(it.get(k) or ""))
+        svuota(self.box_su)
         svuota(self.box_listino)
         svuota(self.box_dati)
         self.riempi()
@@ -315,10 +320,10 @@ class PaginaImpostazioni(Pagina):
     def riempi(self):
         drive = self.ctx.impostazioni.drive
         self.box_listino.addWidget(self._card_listino())
-        dx = self.box_dati
-        dx.addWidget(self._card_drive())
+        self.box_su.addWidget(self._card_drive())
         from tkclienti.coppia import card_in_coppia
-        dx.addWidget(card_in_coppia(self.ctx))
+        self.box_su.addWidget(card_in_coppia(self.ctx))
+        dx = self.box_dati
         dx.addWidget(self._card_dati(CLIENTI, "Clienti", "Si sincronizzano da soli con Google Drive. Qui importi un file "
                                                          "di clienti o ne esporti una copia." if drive else
                                      "File con la tua anagrafica clienti e l'intestazione dei PDF. "

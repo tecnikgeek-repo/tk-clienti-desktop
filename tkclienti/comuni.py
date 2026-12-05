@@ -8,8 +8,10 @@ from PySide6.QtWidgets import (QButtonGroup, QCalendarWidget, QFrame, QGridLayou
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from tkclienti import ACCENTO, ACCENTO_CHIARO, ACCENTO_SCURO
-from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, ROSSO, Cliccabile, TkDialog,
+from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, ROSSO, CalendarioTk, Cliccabile, TkDialog,
                                etichetta, ic, mini, ombra, pulsante)
+from tkclienti.grafica import (Pagina, apri_url, card, casella_ricerca, colonne, info_riga, svuota,  # noqa: F401
+                               titolo_card, titolo_sezione)
 
 VERDE = "#16a34a"
 VERDE_SCURO = "#15803d"
@@ -24,76 +26,7 @@ COLORI_STATO = {"BOZZA": (GRIGIO_500, "#f1f5f9"), "INVIATO": (ACCENTO_SCURO, ACC
                 "ACCETTATO": (VERDE_SCURO, VERDE_CHIARO), "RIFIUTATO": (ROSSO, ROSSO_CHIARO)}
 
 
-def svuota(layout):
-    while layout.count():
-        it = layout.takeAt(0)
-        w = it.widget()
-        if w is not None:
-            w.hide()
-            w.deleteLater()
-        elif it.layout() is not None:
-            svuota(it.layout())
-
-
-def apri_url(url):
-    QDesktopServices.openUrl(QUrl(url))
-
-
 # ───────────────────────── card e testi ─────────────────────────
-
-def card(cliccabile=False, margini=(18, 16, 18, 16), spazio=8):
-    """Card bianca; restituisce (card, layout verticale interno)."""
-    c = Cliccabile("card") if cliccabile else QFrame(objectName="cardfissa")
-    c.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-    v = QVBoxLayout(c)
-    v.setContentsMargins(*margini)
-    v.setSpacing(spazio)
-    return c, v
-
-
-def titolo_card(testo, icona, colore=ACCENTO, destra=None):
-    """Titolo della card con il riquadro dell'icona (come TitoloCard del telefono)."""
-    h = QHBoxLayout()
-    h.setSpacing(10)
-    box = QLabel()
-    box.setFixedSize(30, 30)
-    box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    c = QColor(colore)
-    box.setStyleSheet(f"background:rgba({c.red()},{c.green()},{c.blue()},28); border-radius:9px;")
-    box.setPixmap(ic(icona, colore, 16).pixmap(16, 16))
-    h.addWidget(box)
-    t = QLabel(testo)
-    t.setStyleSheet(f"color:{NAVY}; font-size:14.5px; font-weight:800;")
-    h.addWidget(t, 1)
-    if destra is not None:
-        h.addWidget(destra)
-    return h
-
-
-def titolo_sezione(testo):
-    l = etichetta(testo.upper(), "titolosezione")
-    l.setContentsMargins(6, 10, 0, 2)
-    return l
-
-
-def info_riga(etichetta_, valore, colore=NAVY, grande=False):
-    """Riga «etichetta ....... valore» (come InfoRiga del telefono)."""
-    w = QWidget()
-    h = QHBoxLayout(w)
-    h.setContentsMargins(0, 3, 0, 3)
-    l = QLabel(etichetta_)
-    l.setStyleSheet(f"color:{NAVY if grande else GRIGIO_500}; font-size:{14 if grande else 13}px; "
-                    f"font-weight:{800 if grande else 600};")
-    h.addWidget(l)
-    h.addStretch(1)
-    v = QLabel(valore)
-    v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    v.setStyleSheet(f"color:{colore}; font-size:{19 if grande else 13.5}px; font-weight:800;")
-    v.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-    v.setWordWrap(True)
-    h.addWidget(v, 3)
-    return w
-
 
 def pilla(testo, colore, fondo=None):
     l = QLabel(testo.upper())
@@ -270,11 +203,7 @@ def scegli_data(parent, ms_iniziale):
     from datetime import datetime
     d = TkDialog(parent, 400)
     d.testa(None, "Data del preventivo")
-    cal = QCalendarWidget()
-    cal.setGridVisible(False)
-    cal.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
-    cal.setStyleSheet("QCalendarWidget QWidget { color:#0f172a; } QCalendarWidget { background:#fff; "
-                      "border-radius:12px; }")
+    cal = CalendarioTk()
     dt = datetime.fromtimestamp(ms_iniziale / 1000)
     cal.setSelectedDate(QDate(dt.year, dt.month, dt.day))
     d.corpo.addWidget(cal)
@@ -291,101 +220,3 @@ def scegli_data(parent, ms_iniziale):
 
 # ───────────────────────── pagina di base ─────────────────────────
 
-class Pagina(QWidget):
-    """Testata (indietro, titolo, sottotitolo, azioni) e contenuto che scorre; riempi() lo ricostruisce."""
-
-    def __init__(self, ctx, titolo, indietro=False, scorre=True):
-        super().__init__()
-        self.setObjectName("pagina")
-        self.ctx = ctx
-        self.sporca = False
-        v = QVBoxLayout(self)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(12)
-        self.testa = QHBoxLayout()
-        self.testa.setSpacing(10)
-        if indietro:
-            self.testa.addWidget(mini("indietro", "Indietro (Esc)", ctx.indietro))
-        col = QVBoxLayout()
-        col.setSpacing(0)
-        self.l_titolo = etichetta(titolo, "titolopagina")
-        self.l_titolo.setTextFormat(Qt.TextFormat.PlainText)
-        self.l_sotto = etichetta("", "piccolo")
-        self.l_sotto.setTextFormat(Qt.TextFormat.PlainText)
-        col.addWidget(self.l_titolo)
-        col.addWidget(self.l_sotto)
-        self.testa.addLayout(col, 1)
-        self.azioni = QHBoxLayout()
-        self.azioni.setSpacing(8)
-        self.testa.addLayout(self.azioni)
-        v.addLayout(self.testa)
-        self.sopra = QVBoxLayout()  # sotto la testata, fuori dallo scorrimento (es. ricerca)
-        self.sopra.setSpacing(8)
-        v.addLayout(self.sopra)
-        if scorre:
-            self.scroll = QScrollArea()
-            self.scroll.setWidgetResizable(True)
-            self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-            self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            w = QWidget()
-            w.setObjectName("pagina")
-            self.corpo = QVBoxLayout(w)
-            self.corpo.setContentsMargins(2, 2, 10, 16)
-            self.corpo.setSpacing(10)
-            self.scroll.setWidget(w)
-            v.addWidget(self.scroll, 1)
-        else:
-            self.scroll = None
-            self.corpo = QVBoxLayout()
-            self.corpo.setSpacing(10)
-            v.addLayout(self.corpo, 1)
-
-    def riempi(self):
-        pass
-
-    def aggiorna(self):
-        barra = self.scroll.verticalScrollBar() if self.scroll else None
-        y = barra.value() if barra else 0
-        svuota(self.corpo)
-        self.riempi()
-        if self.scroll:
-            self.corpo.addStretch(1)
-            QTimer.singleShot(0, lambda: barra.setValue(y))
-        self.sporca = False
-
-    def lascia(self):
-        """La pagina esce di scena (indietro o cambio di sezione)."""
-
-    def esc(self):
-        return False
-
-
-def casella_ricerca(segnaposto, al_cambio, ritardo=0):
-    e = QLineEdit()
-    e.setPlaceholderText(segnaposto)
-    e.addAction(ic("cerca", GRIGIO_400, 16), QLineEdit.ActionPosition.LeadingPosition)
-    e.setClearButtonEnabled(True)
-    e.setMinimumHeight(40)
-    if ritardo:
-        t = QTimer(e, singleShot=True, interval=ritardo)
-        t.timeout.connect(lambda: al_cambio(e.text()))
-        e.textChanged.connect(lambda _: t.start())
-    else:
-        e.textChanged.connect(al_cambio)
-    return e
-
-
-def colonne(*larghezze):
-    """Due o più colonne affiancate; restituisce (widget, [layout di ogni colonna])."""
-    w = QWidget()
-    h = QHBoxLayout(w)
-    h.setContentsMargins(0, 0, 0, 0)
-    h.setSpacing(16)
-    cols = []
-    for f in larghezze or (1, 1):
-        v = QVBoxLayout()
-        v.setSpacing(12)
-        v.setAlignment(Qt.AlignmentFlag.AlignTop)
-        h.addLayout(v, f)
-        cols.append(v)
-    return w, cols

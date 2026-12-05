@@ -1,13 +1,14 @@
-"""Grafica di tk-clienti per computer: colori, foglio di stile, icone a tratto, finestre TK (stesso stile degli altri
+"""Grafica comune di tk-clienti e tk-note per computer (FILE IDENTICO nei due: i colori
+vengono da __init__.py): colori, foglio di stile, icone a tratto, finestre TK (stesso stile degli altri
 software TK: scheda navy arrotondata, senza barra di sistema)."""
 import os
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import (QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QLayout, QLineEdit,
-                               QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtCore import QDate, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QTextCharFormat
+from PySide6.QtWidgets import (QCalendarWidget, QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QLayout, QLineEdit,
+                               QPushButton, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
-from tkclienti import ACCENTO, ACCENTO_CHIARO, ACCENTO_SCURO
+from . import ACCENTO, ACCENTO_2, ACCENTO_CHIARO, ACCENTO_SCURO, ACCENTO_TENUE, APP_NAME
 
 NAVY = "#0f172a"
 NAVY_2 = "#1e293b"
@@ -19,7 +20,6 @@ GRIGIO_300 = "#cbd5e1"
 GRIGIO_400 = "#94a3b8"
 GRIGIO_500 = "#64748b"
 ROSSO = "#dc2626"
-ACCENTO_2 = "#3b82f6"
 
 # colori delle note: fondo, striscia (uguali all'app per telefono)
 COLORI_NOTA = [
@@ -79,6 +79,9 @@ QPushButton#link:hover {{ text-decoration:underline; }}
 QLineEdit {{ background:{GRIGIO_50}; border:1px solid {GRIGIO_200}; border-radius:10px; padding:0 12px; min-height:36px;
   selection-background-color:{ACCENTO}; }}
 QLineEdit:focus {{ background:#fff; border:1px solid {ACCENTO}; }}
+QDateEdit, QDateTimeEdit {{ background:{GRIGIO_50}; border:1px solid {GRIGIO_200}; border-radius:10px;
+  padding:0 12px; min-height:36px; font-weight:700; selection-background-color:{ACCENTO}; }}
+QDateEdit:focus, QDateTimeEdit:focus {{ background:#fff; border:1px solid {ACCENTO}; }}
 QPlainTextEdit#campolungo {{ background:{GRIGIO_50}; border:1px solid {GRIGIO_200}; border-radius:10px; padding:4px 6px;
   selection-background-color:{ACCENTO}; }}
 QPlainTextEdit#campolungo:focus {{ background:#fff; border:1px solid {ACCENTO}; }}
@@ -99,12 +102,6 @@ QMenu {{ background:#fff; border:1px solid {GRIGIO_200}; border-radius:10px; pad
 QMenu::item {{ padding:8px 18px 8px 10px; border-radius:8px; color:{NAVY}; font-weight:600; }}
 QMenu::item:selected {{ background:{ACCENTO_CHIARO}; color:{NAVY}; }}
 QMenu::separator {{ height:1px; background:{GRIGIO_200}; margin:4px 8px; }}
-QCalendarWidget QWidget#qt_calendar_navigationbar {{ background:#fff; }}
-QCalendarWidget QToolButton {{ color:{NAVY}; font-size:15px; font-weight:800; background:transparent; border:0;
-  padding:6px 10px; }}
-QCalendarWidget QToolButton:hover {{ background:{GRIGIO_100}; border-radius:8px; }}
-QCalendarWidget QAbstractItemView {{ background:#fff; selection-background-color:{ACCENTO};
-  selection-color:#fff; outline:0; font-size:13px; }}
 QTableWidget {{ background:#fff; border:0; gridline-color:{GRIGIO_200}; selection-background-color:{ACCENTO_CHIARO};
   selection-color:{NAVY}; }}
 QHeaderView::section {{ background:{GRIGIO_100}; border:0; border-right:1px solid {GRIGIO_200};
@@ -119,8 +116,8 @@ QDialog#tk QLabel {{ color:#fff; }}
 QDialog#tk QLabel#asotto {{ color:{GRIGIO_300}; }}
 QDialog#tk QLabel#errore {{ color:#fca5a5; font-weight:600; }}
 QDialog#tk QFrame#acard {{ background:{NAVY_2}; border-radius:14px; }}
-QDialog#tk QLabel#atitolo {{ color:#93c5fd; font-size:11px; font-weight:800; letter-spacing:1.5px; }}
-QDialog#tk QLineEdit, QDialog#tk QComboBox, QDialog#tk QDateTimeEdit {{ background:{NAVY_2};
+QDialog#tk QLabel#atitolo {{ color:{ACCENTO_TENUE}; font-size:11px; font-weight:800; letter-spacing:1.5px; }}
+QDialog#tk QLineEdit, QDialog#tk QComboBox, QDialog#tk QDateTimeEdit, QDialog#tk QDateEdit {{ background:{NAVY_2};
   border:1px solid {NAVY_3}; color:#fff; border-radius:10px; padding:0 12px; min-height:38px;
   selection-background-color:{ACCENTO}; }}
 QDialog#tk QLineEdit:focus, QDialog#tk QComboBox:focus {{ border-color:{ACCENTO_2}; }}
@@ -151,7 +148,7 @@ QPushButton#trasp {{ background:transparent; border:0; border-radius:8px; min-wi
 QPushButton#trasp:hover {{ background:rgba(15,23,42,.08); }}
 QFrame#toast {{ background:{NAVY}; border-radius:12px; }}
 QFrame#toast QLabel {{ color:#fff; font-weight:700; }}
-QFrame#toast QPushButton {{ background:transparent; border:0; color:#93c5fd; font-weight:800; min-height:28px; }}
+QFrame#toast QPushButton {{ background:transparent; border:0; color:{ACCENTO_TENUE}; font-weight:800; min-height:28px; }}
 QPlainTextEdit#lettura {{ background:#fff; border:0; border-radius:14px; padding:14px;
   selection-background-color:{ACCENTO}; }}
 QFrame#contatto {{ background:#fff; border-radius:14px; }}
@@ -297,6 +294,8 @@ def ic(nome, colore=NAVY, lato=20):
         poly((6, 15), (12, 9), (18, 15))
     elif n == "giu":
         poly((6, 9), (12, 15), (18, 9))
+    elif n == "attrezzi":
+        L(4, 20, 12.5, 11.5); C(15.5, 8.5, 4.2); L(4, 20, 6, 18)
     elif n == "stampa":
         R(7, 3, 10, 5, 1); R(3, 8, 18, 9, 2); R(7, 13, 10, 8, 1); L(9, 16, 15, 16)
     elif n == "salva":
@@ -580,7 +579,7 @@ class TkDialog(QDialog):
 
 
 def _icona_tipo(tipo):
-    nomi = {"info": ("info", "#7dd3fc"), "avviso": ("info", "#fbbf24"), "domanda": ("info", "#93c5fd"),
+    nomi = {"info": ("info", "#7dd3fc"), "avviso": ("info", "#fbbf24"), "domanda": ("info", ACCENTO_TENUE),
             "ok": ("spunta", "#86efac"), "cestino": ("cestino", "#fca5a5"), "errore": ("chiudi", "#fca5a5")}
     nome, colore = nomi.get(tipo, nomi["info"])
     box = QPixmap(52, 52)
@@ -612,7 +611,7 @@ def scelta(parent, titolo, testo, voci, tipo="domanda"):
     return esito["i"]
 
 
-def avviso(parent, testo, titolo="tk-clienti", tipo="info"):
+def avviso(parent, testo, titolo=APP_NAME, tipo="info"):
     scelta(parent, titolo, testo, [("OK", "accento")], tipo)
 
 
@@ -650,7 +649,7 @@ def scegli(parent, titolo, voci, attuale=None):
     for valore, icona, testo in voci:
         b = QPushButton("  " + testo)
         b.setObjectName("voce")
-        b.setIcon(ic(icona, "#93c5fd" if valore == attuale else "#cbd5e1", 18))
+        b.setIcon(ic(icona, ACCENTO_TENUE if valore == attuale else "#cbd5e1", 18))
         b.setIconSize(QSize(18, 18))
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.clicked.connect(lambda _=False, v=valore: (esito.__setitem__("v", v), d.accept()))
@@ -702,15 +701,293 @@ class Cliccabile(QFrame):
         self.menu.emit(e.globalPos())
 
 
+# ───────────────────────── calendario ─────────────────────────
+
+class CalendarioTk(QCalendarWidget):
+    """Calendario TK (uguale nei due programmi): giorni tondi, oggi cerchiato, il giorno scelto pieno nel colore
+    del programma, un puntino sotto i giorni in `segnati` (insieme di QDate). Serve anche da tendina dei campi data."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.segnati = set()
+        self.setGridVisible(False)
+        self.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+        self.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        self.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
+        self.setMinimumSize(300, 280)
+        testa = QTextCharFormat()
+        testa.setForeground(QColor(GRIGIO_400))
+        testa.setBackground(QColor("#ffffff"))
+        testa.setFontWeight(QFont.Weight.ExtraBold)
+        testa.setFontCapitalization(QFont.Capitalization.AllUppercase)
+        testa.setFontPointSize(8)
+        self.setHeaderTextFormat(testa)
+        # i giorni li disegna paintCell: il formato dei giorni della settimana conta solo per la testata
+        for g in (Qt.DayOfWeek.Saturday, Qt.DayOfWeek.Sunday):
+            self.setWeekdayTextFormat(g, testa)
+        for nome, icona in (("qt_calendar_prevmonth", "indietro"), ("qt_calendar_nextmonth", "avanti")):
+            b = self.findChild(QToolButton, nome)
+            if b is not None:
+                b.setIcon(ic(icona, NAVY, 18))
+                b.setIconSize(QSize(18, 18))
+                b.setToolTip("Mese prima" if icona == "indietro" else "Mese dopo")
+        self.setStyleSheet(
+            "QCalendarWidget { background:#fff; border-radius:14px; }"
+            " QCalendarWidget QWidget#qt_calendar_navigationbar { background:#fff; border-top-left-radius:14px;"
+            " border-top-right-radius:14px; padding:6px 6px 2px 6px; }"
+            f" QCalendarWidget QToolButton {{ color:{NAVY}; font-size:15px; font-weight:800; background:transparent;"
+            " border:0; border-radius:10px; padding:6px 10px; min-height:28px; }"
+            f" QCalendarWidget QToolButton:hover {{ background:{GRIGIO_100}; }}"
+            " QCalendarWidget QToolButton::menu-indicator { image:none; width:0; }"
+            " QCalendarWidget QToolButton#qt_calendar_prevmonth, QCalendarWidget QToolButton#qt_calendar_nextmonth"
+            f" {{ min-width:34px; max-width:34px; padding:0; background:{GRIGIO_50}; border:1px solid {GRIGIO_200}; }}"
+            f" QCalendarWidget QSpinBox {{ background:#fff; border:1px solid {GRIGIO_200}; border-radius:8px;"
+            f" color:{NAVY}; font-size:15px; font-weight:800; padding:2px 6px; selection-background-color:{ACCENTO}; }}"
+            " QCalendarWidget QMenu { background:#fff; }"
+            " QCalendarWidget QAbstractItemView { background:#fff; outline:0; border:0;"
+            " selection-background-color:transparent; selection-color:" + NAVY + "; }")
+
+    def segna(self, date):
+        """I giorni col puntino (QDate o datetime.date)."""
+        self.segnati = {d if isinstance(d, QDate) else QDate(d.year, d.month, d.day) for d in date}
+        self.updateCells()
+
+    def paintCell(self, p, rect, d):
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(rect, QColor("#ffffff"))
+        lato = min(rect.width(), rect.height(), 40) - 4
+        r = QRectF(rect.center().x() - lato / 2 + 1, rect.center().y() - lato / 2 + 1, lato, lato)
+        scelto = d == self.selectedDate()
+        oggi = d == QDate.currentDate()
+        del_mese = d.month() == self.monthShown()
+        if scelto:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(ACCENTO))
+            p.drawRoundedRect(r, 12, 12)
+            colore = "#ffffff"
+        else:
+            if oggi:
+                p.setPen(QPen(QColor(ACCENTO), 1.6))
+                p.setBrush(QColor(ACCENTO_CHIARO))
+                p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 11, 11)
+            colore = ACCENTO_SCURO if oggi else (NAVY if del_mese else GRIGIO_300)
+        f = QFont(p.font())
+        f.setPointSizeF(10)
+        f.setBold(scelto or oggi or del_mese)
+        p.setFont(f)
+        p.setPen(QColor(colore))
+        p.drawText(r, Qt.AlignmentFlag.AlignCenter, str(d.day()))
+        if d in self.segnati:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#ffffff" if scelto else ACCENTO))
+            p.drawEllipse(QPointF(r.center().x(), r.bottom() - 6), 2.4, 2.4)
+        p.restore()
+
+
+def campo_data(campo):
+    """Un QDateEdit / QDateTimeEdit con la tendina del calendario TK al posto di quella di Qt."""
+    campo.setCalendarPopup(True)
+    campo.setCalendarWidget(CalendarioTk())
+    return campo
+
+
+# ───────────────────────── pagine: base, card, titoli, colonne (uguali nei due programmi) ─────────────────────────
+
+def svuota(layout):
+    while layout.count():
+        it = layout.takeAt(0)
+        w = it.widget()
+        if w is not None:
+            w.hide()
+            w.deleteLater()
+        elif it.layout() is not None:
+            svuota(it.layout())
+
+
+def apri_url(url):
+    QDesktopServices.openUrl(QUrl(url))
+
+
+def card(cliccabile=False, margini=(18, 16, 18, 16), spazio=8):
+    """Card bianca; restituisce (card, layout verticale interno)."""
+    c = Cliccabile("card") if cliccabile else QFrame(objectName="cardfissa")
+    c.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)  # mai tagliata
+    v = QVBoxLayout(c)
+    v.setContentsMargins(*margini)
+    v.setSpacing(spazio)
+    return c, v
+
+
+def titolo_card(testo, icona, colore=None, destra=None):
+    """Titolo della card con il riquadro dell'icona (come TitoloCard del telefono)."""
+    colore = colore or ACCENTO
+    h = QHBoxLayout()
+    h.setSpacing(10)
+    box = QLabel()
+    box.setFixedSize(30, 30)
+    box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    c = QColor(colore)
+    box.setStyleSheet(f"background:rgba({c.red()},{c.green()},{c.blue()},28); border-radius:9px;")
+    box.setPixmap(ic(icona, colore, 16).pixmap(16, 16))
+    h.addWidget(box)
+    t = QLabel(testo)
+    t.setStyleSheet(f"color:{NAVY}; font-size:14.5px; font-weight:800;")
+    h.addWidget(t, 1)
+    if destra is not None:
+        h.addWidget(destra)
+    return h
+
+
+def titolo_sezione(testo):
+    l = etichetta(testo.upper(), "titolosezione")
+    l.setContentsMargins(6, 10, 0, 2)
+    return l
+
+
+
+def descrizione(testo):
+    """Il testo grigio sotto il titolo di una card."""
+    l = QLabel(testo)
+    l.setWordWrap(True)
+    l.setStyleSheet(f"color:{GRIGIO_500}; font-size:12.5px; font-weight:600;")
+    return l
+
+def info_riga(etichetta_, valore, colore=NAVY, grande=False):
+    """Riga «etichetta ....... valore» (come InfoRiga del telefono)."""
+    w = QWidget()
+    h = QHBoxLayout(w)
+    h.setContentsMargins(0, 3, 0, 3)
+    l = QLabel(etichetta_)
+    l.setStyleSheet(f"color:{NAVY if grande else GRIGIO_500}; font-size:{14 if grande else 13}px; "
+                    f"font-weight:{800 if grande else 600};")
+    h.addWidget(l)
+    h.addStretch(1)
+    v = QLabel(valore)
+    v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    v.setStyleSheet(f"color:{colore}; font-size:{19 if grande else 13.5}px; font-weight:800;")
+    v.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    v.setWordWrap(True)
+    h.addWidget(v, 3)
+    return w
+
+
+class Pagina(QWidget):
+    """Testata (indietro, titolo, sottotitolo, azioni) e contenuto che scorre; riempi() lo ricostruisce."""
+
+    def __init__(self, ctx, titolo, indietro=False, scorre=True):
+        super().__init__()
+        self.setObjectName("pagina")
+        self.ctx = ctx
+        self.sporca = False
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(14)
+        self.testa = QHBoxLayout()
+        self.testa.setSpacing(10)
+        if indietro:
+            self.testa.addWidget(mini("indietro", "Indietro (Esc)", ctx.indietro))
+        col = QVBoxLayout()
+        col.setSpacing(0)
+        self.l_titolo = etichetta(titolo, "titolopagina")
+        self.l_titolo.setTextFormat(Qt.TextFormat.PlainText)
+        self.l_sotto = etichetta("", "piccolo")
+        self.l_sotto.setTextFormat(Qt.TextFormat.PlainText)
+        col.addWidget(self.l_titolo)
+        col.addWidget(self.l_sotto)
+        self.testa.addLayout(col, 1)
+        self.azioni = QHBoxLayout()
+        self.azioni.setSpacing(8)
+        self.testa.addLayout(self.azioni)
+        v.addLayout(self.testa)
+        self.sopra = QVBoxLayout()  # sotto la testata, fuori dallo scorrimento (es. ricerca)
+        self.sopra.setSpacing(8)
+        v.addLayout(self.sopra)
+        if scorre:
+            self.scroll = QScrollArea()
+            self.scroll.setWidgetResizable(True)
+            self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+            self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            w = QWidget()
+            w.setObjectName("pagina")
+            self.corpo = QVBoxLayout(w)
+            self.corpo.setContentsMargins(2, 2, 10, 16)
+            self.corpo.setSpacing(10)
+            self.scroll.setWidget(w)
+            v.addWidget(self.scroll, 1)
+        else:
+            self.scroll = None
+            self.corpo = QVBoxLayout()
+            self.corpo.setSpacing(10)
+            v.addLayout(self.corpo, 1)
+
+    def riempi(self):
+        pass
+
+    def aggiorna(self):
+        barra = self.scroll.verticalScrollBar() if self.scroll else None
+        y = barra.value() if barra else 0
+        svuota(self.corpo)
+        self.riempi()
+        if self.scroll:
+            self.corpo.addStretch(1)
+            QTimer.singleShot(0, lambda: barra.setValue(y))
+        self.sporca = False
+
+    def lascia(self):
+        """La pagina esce di scena (indietro o cambio di sezione)."""
+
+    def esc(self):
+        return False
+
+
+def casella_ricerca(segnaposto, al_cambio, ritardo=0):
+    e = QLineEdit()
+    e.setPlaceholderText(segnaposto)
+    e.addAction(ic("cerca", GRIGIO_400, 16), QLineEdit.ActionPosition.LeadingPosition)
+    e.setClearButtonEnabled(True)
+    e.setMinimumHeight(40)
+    if ritardo:
+        t = QTimer(e, singleShot=True, interval=ritardo)
+        t.timeout.connect(lambda: al_cambio(e.text()))
+        e.textChanged.connect(lambda _: t.start())
+    else:
+        e.textChanged.connect(al_cambio)
+    return e
+
+
+def colonne(*larghezze):
+    """Due o più colonne affiancate; restituisce (widget, [layout di ogni colonna])."""
+    w = QWidget()
+    h = QHBoxLayout(w)
+    h.setContentsMargins(0, 0, 0, 0)
+    h.setSpacing(16)
+    cols = []
+    for f in larghezze or (1, 1):
+        v = QVBoxLayout()
+        v.setSpacing(12)
+        v.setAlignment(Qt.AlignmentFlag.AlignTop)
+        h.addLayout(v, f)
+        cols.append(v)
+    return w, cols
+
+
 def stile_completo():
     """Foglio di stile con la freccia delle tendine (un'immagine disegnata qui: serve un file, Qt non legge icone)."""
     import tempfile
-    percorso = os.path.join(tempfile.gettempdir(), "tk-clienti-freccia.png")
+    percorso = os.path.join(tempfile.gettempdir(), f"{APP_NAME}-freccia.png")
     try:
         ic("giu", GRIGIO_500, 14).pixmap(28, 28).save(percorso)
         url = percorso.replace("\\", "/")
-        freccia = (f"QComboBox::drop-down {{ border:0; width:30px; }}"
-                   f" QComboBox::down-arrow {{ image:url({url}); width:14px; height:14px; }}")
+        chiara = os.path.join(tempfile.gettempdir(), f"{APP_NAME}-freccia-chiara.png")
+        ic("giu", GRIGIO_300, 14).pixmap(28, 28).save(chiara)
+        url2 = chiara.replace("\\", "/")
+        freccia = (f"QComboBox::drop-down, QDateEdit::drop-down, QDateTimeEdit::drop-down"
+                   f" {{ border:0; width:30px; background:transparent; }}"
+                   f" QComboBox::down-arrow, QDateEdit::down-arrow, QDateTimeEdit::down-arrow"
+                   f" {{ image:url({url}); width:14px; height:14px; }}"
+                   f" QDialog#tk QComboBox::down-arrow, QDialog#tk QDateEdit::down-arrow,"
+                   f" QDialog#tk QDateTimeEdit::down-arrow {{ image:url({url2}); }}")
     except Exception:  # noqa: BLE001
         freccia = ""
     return STILE + freccia

@@ -3,7 +3,7 @@ Gli stessi dati dell'app per telefono, negli stessi file collegati su Dropbox o 
 # Copyright (C) 2026 Pietro De Filippis (TecnikGeek) — AGPL-3.0-or-later, vedi COPYING
 APP_NAME = "tk-clienti"
 APP_TITLE = "tk-clienti"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 AUTHOR = "TecnikGeek"
 AUTHOR_URL = "https://pietrodefilippis.it"
 TERMS_URL = "https://pietrodefilippis.it/termini-e-condizioni/#software"
@@ -13,3 +13,5 @@ URL_SORGENTE = "https://github.com/tecnikgeek-repo/tk-clienti-desktop/tree/v" + 
 ACCENTO = "#2563eb"
 ACCENTO_SCURO = "#1d4ed8"
 ACCENTO_CHIARO = "#dbeafe"
+ACCENTO_2 = "#3b82f6"  # inizio della sfumatura dei pulsanti
+ACCENTO_TENUE = "#93c5fd"  # sul fondo navy
