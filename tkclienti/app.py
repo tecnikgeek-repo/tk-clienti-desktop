@@ -684,8 +684,8 @@ class MainWindow(QMainWindow):
     def collega_drive(self):
         from tkclienti.grafica import conferma
         collegati = [d for d in (CLIENTI, PREVENTIVI) if self.impostazioni.file(d).collegato]
-        testo = ("Clienti, preventivi, listino e intestazione vengono salvati nello spazio riservato alle app del tuo "
-                 "Google Drive e restano uguali su tutti i computer e i telefoni collegati allo stesso account. "
+        testo = ("Clienti, preventivi, listino e intestazione vengono salvati in una cartella del tuo Google "
+                 "Drive che crei o scegli subito dopo, e restano uguali su tutti i computer e i telefoni collegati allo stesso account. "
                  "tk-clienti non vede gli altri tuoi file.")
         if collegati:
             testo += ("\n\nI file collegati di clienti e preventivi non serviranno più: restano dove sono e potrai "
@@ -709,10 +709,9 @@ class MainWindow(QMainWindow):
             self.impostazioni.imposta_drive(True, email or "")
             for d in collegati:
                 self.impostazioni.scollega(d)
-            self.regista.cambia(self._lavoro_sync)
-            self.regista.subito()
-            self.avvisa("Google Drive collegato" + (": i file collegati di clienti e preventivi sono stati scollegati"
-                                                    if collegati else ""))
+            if collegati:
+                self.avvisa("I file collegati di clienti e preventivi sono stati scollegati")
+            cartella_drive.dopo_collegamento(self)
 
         def fallito(e):
             attesa.reject()
@@ -906,8 +905,8 @@ class MainWindow(QMainWindow):
                                                "dell'app per telefono.",
             render_icon(136), ACCENTO,
             dati=[("I tuoi dati", data_dir(), "Clienti, listino e preventivi restano su questo computer e, se colleghi "
-                                              "Google Drive, nello spazio riservato alle app del tuo account Google "
-                                              "(tk-clienti non vede gli altri tuoi file).")],
+                                              "Google Drive, nella cartella che scegli del tuo Drive (tk-clienti non "
+                                              "vede gli altri tuoi file).")],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
             su_aggiornamenti=lambda: self.check_updates(True),
             su_icona_desktop=self._icona_desktop if IS_WIN else None,
