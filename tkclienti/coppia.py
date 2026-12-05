@@ -82,8 +82,9 @@ def cliente_da_coppia(archivio, x):
     x = {k: x.get(k, "") for k in _CAMPI}
     trovato = trova_cliente_da_coppia(archivio, x)
     if trovato is None:
-        return archivio.salva_cliente(Cliente(nome=x["nome"] or "Cliente", telefono=x["telefono"], email=x["email"],
-                                              indirizzo=x["indirizzo"], rifNote=x["uid"]))
+        return archivio.salva_cliente(Cliente(uid=_uid_da(archivio, x["uid"]), nome=x["nome"] or "Cliente",
+                                              telefono=x["telefono"], email=x["email"], indirizzo=x["indirizzo"],
+                                              rifNote=x["uid"]))
     cambiato = False
     if x["uid"] and trovato.rifNote != x["uid"]:
         trovato.rifNote, cambiato = x["uid"], True
@@ -94,6 +95,30 @@ def cliente_da_coppia(archivio, x):
     if not trovato.indirizzo_completo and x["indirizzo"]:
         trovato.indirizzo, cambiato = x["indirizzo"], True
     return archivio.salva_cliente(trovato) if cambiato else trovato.id
+
+
+def _uid_da(archivio, uid):
+    """Il codice del cliente nuovo = quello della cartella di tk-note: se due dispositivi ricevono lo stesso cliente
+    insieme creano lo stesso record e la sincronizzazione lo fonde (prima nascevano due clienti uguali)."""
+    if not uid or any(c.uid == uid for c in archivio.clienti) or uid in archivio.eliminati:
+        return ""
+    return uid
+
+
+def unisci_doppioni(archivio):
+    """I doppioni nati prima della 1.4.5, quando due dispositivi ricevevano lo stesso cliente da tk-note insieme: dei
+    clienti legati alla stessa cartella resta quello col codice della cartella, poi quello con preventivi, poi il
+    codice più piccolo (la stessa scelta su tutti i dispositivi); gli altri si tolgono, se non hanno preventivi."""
+    gruppi = {}
+    for c in archivio.clienti:
+        if c.rifNote:
+            gruppi.setdefault(c.rifNote, []).append(c)
+    for rif, l in gruppi.items():
+        if len(l) < 2:
+            continue
+        l.sort(key=lambda c: f"{0 if c.uid == rif else 1}{1 if not archivio.preventivi_di(c.id) else 0}{c.uid}")
+        for c in l[1:]:
+            archivio.elimina_cliente(c)
 
 
 def trova_cliente_da_coppia(archivio, x):

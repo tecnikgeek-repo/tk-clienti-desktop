@@ -656,6 +656,7 @@ class MainWindow(QMainWindow):
         prima = self.impostazioni.agg_intestazione
         s = SincroClienti(self.archivio, self.impostazioni, drive, self.impostazioni.dispositivo, temp)
         s.esegui()
+        coppia.unisci_doppioni(self.archivio)
         info = {}
         if coppia.giro_nuvola(self, drive):  # presenza e messaggi da tk-note
             info["coppia_nuovo"] = True
