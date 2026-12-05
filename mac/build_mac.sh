@@ -16,8 +16,13 @@ source .venv-mac/bin/activate
 python -m pip install --quiet --upgrade pip
 python -m pip install --quiet "pyside6-essentials==6.11.*" certifi pyinstaller
 
+# accesso a Google Drive: tkclienti/_oauth.py lo scrive il workflow dal segreto TK_CLIENTI_OAUTH (mai nel repo)
+[ -f tkclienti/_oauth.py ] || { echo "MANCA tkclienti/_oauth.py (client OAuth desktop)"; exit 1; }
+
 echo "== test del motore (file uguali all'app per telefono, due dispositivi, coppia con tk-note)"
 QT_QPA_PLATFORM=offscreen python tests/test_core.py
+echo "== test della sincronizzazione con Google Drive"
+python tests/test_sincro.py
 
 echo "== icona"
 python tools_make_icon.py --iconset

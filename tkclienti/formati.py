@@ -1,5 +1,6 @@
 """Numeri e date come l'app per telefono (formati.dart): «1.234,56 €», «12/10/2026», «12/10/2026 18:42»."""
 import re
+import secrets
 import time
 from datetime import datetime
 
@@ -103,3 +104,8 @@ def per_campo(v):
     if "e" in t:
         t = f"{v:.4f}"
     return t.replace(".", ",")
+
+
+def nuovo_uid():
+    """Codice unico di 32 cifre esadecimali (come nuovoUid() dell'app)."""
+    return secrets.token_hex(16)

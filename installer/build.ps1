@@ -23,6 +23,13 @@ function Robo($src, $dst, [string[]]$extra) {
     if ($LASTEXITCODE -ge 8) { throw "robocopy fallito ($LASTEXITCODE): $src" }
 }
 
+# accesso a Google Drive: client OAuth «App desktop» scritto in tkclienti\_oauth.py SOLO per la build (fuori dal repo)
+$oauthJson = if ($env:TKCLIENTI_OAUTH_JSON) { $env:TKCLIENTI_OAUTH_JSON } else { Join-Path $env:USERPROFILE '.tk-clienti\oauth-desktop.json' }
+if (-not (Test-Path $oauthJson)) { throw "Manca $oauthJson (client OAuth desktop di tk-clienti)" }
+$oj = Get-Content $oauthJson -Raw | ConvertFrom-Json
+if (-not $oj.client_id -or -not $oj.client_secret) { throw 'client OAuth incompleto' }
+[IO.File]::WriteAllText((Join-Path $root 'tkclienti\_oauth.py'), "CLIENT_ID = `"$($oj.client_id)`"`nCLIENT_SECRET = `"$($oj.client_secret)`"`n", (New-Object Text.UTF8Encoding($false)))
+
 # icona
 VenvPy tools_make_icon.py | Out-Null
 if (-not (Test-Path 'assets\tk-clienti.ico')) { throw 'Icona non generata' }
@@ -89,6 +96,9 @@ $ErrorActionPreference = 'Continue'  # gli avvisi di Qt su stderr non sono error
 $out = & "$py\python.exe" "$stage\tests\test_core.py" 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0) { throw "Test del motore falliti:`n$out" }
 Write-Host "   test del motore OK"
+$out = & "$py\python.exe" "$stage\tests\test_sincro.py" 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) { throw "Test della sincronizzazione falliti:`n$out" }
+Write-Host "   test della sincronizzazione con Google Drive OK"
 $ErrorActionPreference = 'Stop'
 Remove-Item "$stage\tests" -Recurse -Force
 Remove-Item "$py\python.exe"
@@ -112,7 +122,7 @@ $updateZip = Join-Path $dist "tk-clienti-$version-windows.zip"
 & "$pyHome\python.exe" -c $zipCode $stage $updateZip
 if ($LASTEXITCODE -ne 0) { throw 'ZIP aggiornamento fallito' }
 # controllo dello ZIP: licenze e librerie comuni (software libero) dentro il pacchetto
-$checkCode = "import sys,zipfile`nn=set(zipfile.ZipFile(sys.argv[1]).namelist())`nneed=['licenze/COPYING-AGPL-3.0.txt','licenze/COMPONENTI.txt','tkclienti/tk_licenza.pyc','tkclienti/tk_licenza_qt.pyc','tkclienti/tk_aggiornamento.pyc','tkclienti/sincronia.pyc','tkclienti/tk_coppia.pyc','assets/font/Roboto-Regular.ttf','assets/font/Roboto-Bold.ttf','run.py']`nmiss=[x for x in need if x not in n]`nprint('mancano: '+', '.join(miss)) if miss else None`nsys.exit(1 if miss else 0)"
+$checkCode = "import sys,zipfile`nn=set(zipfile.ZipFile(sys.argv[1]).namelist())`nneed=['licenze/COPYING-AGPL-3.0.txt','licenze/COMPONENTI.txt','tkclienti/tk_licenza.pyc','tkclienti/sincro.pyc','tkclienti/_oauth.pyc','tkclienti/vault.pyc','tkclienti/tk_licenza_qt.pyc','tkclienti/tk_aggiornamento.pyc','tkclienti/sincronia.pyc','tkclienti/tk_coppia.pyc','assets/font/Roboto-Regular.ttf','assets/font/Roboto-Bold.ttf','run.py']`nmiss=[x for x in need if x not in n]`nprint('mancano: '+', '.join(miss)) if miss else None`nsys.exit(1 if miss else 0)"
 & "$pyHome\python.exe" -c $checkCode $updateZip
 if ($LASTEXITCODE -ne 0) { throw 'Nello ZIP mancano dei file (licenze o librerie)' }
 

@@ -20,11 +20,17 @@ class Contenuto:
         return hashlib.sha256(self.byte).hexdigest()
 
 
+def _senza_uid(m):
+    """I file clienti.json e preventivi.json restano nel formato di sempre: l'uid serve solo a Google Drive."""
+    m.pop("uid", None)
+    return m
+
+
 def serializza_clienti(clienti, intestazione):
     """NB: niente data di esportazione dentro, se no l'impronta cambierebbe a ogni salvataggio."""
     ordinati = sorted(clienti, key=lambda c: c.id)
     radice = {"version": VERSIONE_BACKUP, "tipo": "clienti", "intestazione": intestazione.per_json(),
-              "clienti": [c.per_db() for c in ordinati]}
+              "clienti": [_senza_uid(c.per_db()) for c in ordinati]}
     return Contenuto(json_android(radice).encode("utf-8"), {"clienti": len(ordinati)})
 
 
@@ -32,8 +38,8 @@ def serializza_preventivi(prev, righe, mov):
     p = sorted(prev, key=lambda x: x.id)
     r = sorted(righe, key=lambda x: x.id)
     m = sorted(mov, key=lambda x: x.id)
-    radice = {"version": VERSIONE_BACKUP, "tipo": "solo-preventivi", "preventivi": [x.per_db() for x in p],
-              "righe_preventivo": [x.per_db() for x in r], "movimenti": [x.per_db() for x in m]}
+    radice = {"version": VERSIONE_BACKUP, "tipo": "solo-preventivi", "preventivi": [_senza_uid(x.per_db()) for x in p],
+              "righe_preventivo": [x.per_db() for x in r], "movimenti": [_senza_uid(x.per_db()) for x in m]}
     return Contenuto(json_android(radice).encode("utf-8"),
                      {"preventivi": len(p), "righe": len(r), "movimenti": len(m)})
 

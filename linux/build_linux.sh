@@ -21,7 +21,10 @@ $PY -m venv .venv-linux
 # shellcheck disable=SC1091
 source .venv-linux/bin/activate
 python -m pip install --quiet --upgrade pip
-python -m pip install --quiet "pyside6-essentials==6.11.*" certifi pyinstaller
+python -m pip install --quiet "pyside6-essentials==6.11.*" certifi secretstorage pyinstaller
+
+# accesso a Google Drive: tkclienti/_oauth.py lo scrive il workflow dal segreto TK_CLIENTI_OAUTH (mai nel repo)
+[ -f tkclienti/_oauth.py ] || { echo "MANCA tkclienti/_oauth.py (client OAuth desktop)"; exit 1; }
 
 mkdir -p dist build
 if [ "${SKIP_CORE_TEST:-0}" != "1" ]; then
@@ -29,6 +32,10 @@ if [ "${SKIP_CORE_TEST:-0}" != "1" ]; then
     QT_QPA_PLATFORM=offscreen python tests/test_core.py > "dist/test-core-linux-$ARCH.txt" 2>&1 || {
         tail -n 60 "dist/test-core-linux-$ARCH.txt"; echo "TEST DEL MOTORE FALLITI"; exit 1; }
     tail -n 2 "dist/test-core-linux-$ARCH.txt"
+    echo "== test della sincronizzazione con Google Drive (spazio finto, campioni del telefono)"
+    python tests/test_sincro.py > "dist/test-sincro-linux-$ARCH.txt" 2>&1 || {
+        tail -n 60 "dist/test-sincro-linux-$ARCH.txt"; echo "TEST DELLA SINCRONIZZAZIONE FALLITI"; exit 1; }
+    tail -n 2 "dist/test-sincro-linux-$ARCH.txt"
 fi
 
 echo "== libxcb-cursor (serve a Qt sotto X11; su Wayland no): presa dal pacchetto Ubuntu, non installata"

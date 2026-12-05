@@ -29,8 +29,9 @@ class Cliente:
     CAMPI_TESTO = ("nome", "cognome", "telefono", "email", "piva", "codiceFiscale", "codiceSdi", "pec", "indirizzo",
                    "cap", "citta", "provincia", "note", "tag")
 
-    def __init__(self, id=0, commissionePerc=-1.0, createdAt=None, updatedAt=None, **testi):
+    def __init__(self, id=0, commissionePerc=-1.0, createdAt=None, updatedAt=None, uid="", **testi):
         self.id = id
+        self.uid = uid  # codice unico, uguale su tutti i dispositivi (sincronizzazione)
         for k in self.CAMPI_TESTO:
             setattr(self, k, testi.get(k, ""))
         # commissione % propria del cliente; -1 = usa la percentuale predefinita delle Impostazioni
@@ -49,12 +50,13 @@ class Cliente:
 
     @classmethod
     def da_riga(cls, r):
-        return cls(id=_i(r.get("id")), commissionePerc=_d(r.get("commissionePerc"), -1),
+        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), commissionePerc=_d(r.get("commissionePerc"), -1),
                    createdAt=_i(r.get("createdAt"), adesso()), updatedAt=_i(r.get("updatedAt"), adesso()),
                    **{k: _s(r.get(k)) for k in cls.CAMPI_TESTO})
 
     def per_db(self, con_id=True):
         m = {"id": self.id} if con_id else {}
+        m["uid"] = self.uid
         for k in self.CAMPI_TESTO:
             m[k] = getattr(self, k)
         m["commissionePerc"] = float(self.commissionePerc)
@@ -118,8 +120,9 @@ class Articolo:
 
 class Movimento:
     def __init__(self, id=0, articoloId=0, tipo="CARICO", quantita=0.0, giacenzaPrecedente=0.0, giacenzaNuova=0.0,
-                 causale="", riferimento="", data=None):
+                 causale="", riferimento="", data=None, uid=""):
         self.id, self.articoloId, self.tipo = id, articoloId, tipo
+        self.uid = uid
         self.quantita = float(quantita)
         self.giacenzaPrecedente, self.giacenzaNuova = float(giacenzaPrecedente), float(giacenzaNuova)
         self.causale, self.riferimento = causale, riferimento
@@ -127,14 +130,14 @@ class Movimento:
 
     @classmethod
     def da_riga(cls, r):
-        return cls(id=_i(r.get("id")), articoloId=_i(r.get("articoloId")), tipo=_s(r.get("tipo")),
+        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), articoloId=_i(r.get("articoloId")), tipo=_s(r.get("tipo")),
                    quantita=_d(r.get("quantita")), giacenzaPrecedente=_d(r.get("giacenzaPrecedente")),
                    giacenzaNuova=_d(r.get("giacenzaNuova")), causale=_s(r.get("causale")),
                    riferimento=_s(r.get("riferimento")), data=_i(r.get("data"), adesso()))
 
     def per_db(self, con_id=True):
         m = {"id": self.id} if con_id else {}
-        m.update({"articoloId": self.articoloId, "tipo": self.tipo, "quantita": self.quantita,
+        m.update({"uid": self.uid, "articoloId": self.articoloId, "tipo": self.tipo, "quantita": self.quantita,
                   "giacenzaPrecedente": self.giacenzaPrecedente, "giacenzaNuova": self.giacenzaNuova,
                   "causale": self.causale, "riferimento": self.riferimento, "data": self.data})
         return m
@@ -148,8 +151,9 @@ STATI_PREVENTIVO = ["BOZZA", "INVIATO", "ACCETTATO", "RIFIUTATO"]
 class Preventivo:
     def __init__(self, id=0, numero="", clienteId=0, data=None, validita=30, ivaPercentuale=22.0, scontoGlobale=0.0,
                  totaleImponibile=0.0, totaleIva=0.0, totale=0.0, note="", stato="BOZZA", commissionePerc=-1.0,
-                 createdAt=None, updatedAt=None):
+                 createdAt=None, updatedAt=None, uid=""):
         self.id, self.numero, self.clienteId = id, numero, clienteId
+        self.uid = uid
         self.data = data if data is not None else adesso()
         self.validita = validita
         self.ivaPercentuale, self.scontoGlobale = float(ivaPercentuale), float(scontoGlobale)
@@ -162,7 +166,7 @@ class Preventivo:
 
     @classmethod
     def da_riga(cls, r):
-        return cls(id=_i(r.get("id")), numero=_s(r.get("numero")), clienteId=_i(r.get("clienteId")),
+        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), numero=_s(r.get("numero")), clienteId=_i(r.get("clienteId")),
                    data=_i(r.get("data"), adesso()), validita=_i(r.get("validita"), 30),
                    ivaPercentuale=_d(r.get("ivaPercentuale"), 22), scontoGlobale=_d(r.get("scontoGlobale")),
                    totaleImponibile=_d(r.get("totaleImponibile")), totaleIva=_d(r.get("totaleIva")),
@@ -172,7 +176,7 @@ class Preventivo:
 
     def per_db(self, con_id=True):
         m = {"id": self.id} if con_id else {}
-        m.update({"numero": self.numero, "clienteId": self.clienteId, "data": self.data, "validita": self.validita,
+        m.update({"uid": self.uid, "numero": self.numero, "clienteId": self.clienteId, "data": self.data, "validita": self.validita,
                   "ivaPercentuale": self.ivaPercentuale, "scontoGlobale": self.scontoGlobale,
                   "totaleImponibile": self.totaleImponibile, "totaleIva": self.totaleIva, "totale": self.totale,
                   "note": self.note, "stato": self.stato, "commissionePerc": self.commissionePerc,

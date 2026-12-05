@@ -2,6 +2,8 @@
 (listino, clienti, preventivi). Sul computer un file collegato è un percorso nella cartella di Dropbox, Google Drive
 o OneDrive: il programma del cloud lo porta sugli altri dispositivi, tk-clienti lo legge e lo scrive."""
 import json
+import secrets
+import time
 
 from tkclienti.archivio import CLIENTI, DOMINI, LISTINO, PREVENTIVI
 from tkclienti.modelli import BASE_IMPONIBILE, ConfigCommissione, Intestazione
@@ -49,6 +51,11 @@ class Impostazioni:
         for d in DOMINI:
             j = settings.value(CHIAVI[d])
             self._file[d] = ConfigFile.da_json(j) if isinstance(j, dict) else ConfigFile(abilitato=d == LISTINO)
+        # scritte prima della sincronizzazione con Google: valgono più di quelle vuote di un dispositivo nuovo
+        if settings.value("agg_intestazione") is None and any(str(v).strip() for v in self.intestazione.per_json().values()):
+            settings.setValue("agg_intestazione", 1)
+        if settings.value("agg_commissione") is None and self.commissione.percentuale_default > 0:
+            settings.setValue("agg_commissione", 1)
 
     def value(self, k, predefinito=None):
         return self.s.value(k, predefinito)
@@ -66,14 +73,75 @@ class Impostazioni:
     def scollega(self, d):
         self.salva_file(d, ConfigFile(abilitato=d == LISTINO))
 
-    def salva_intestazione(self, i):
+    def salva_intestazione(self, i, agg=None):
+        """[agg] = momento della modifica (dalla sincronizzazione); di serie adesso."""
         self.intestazione = i
         self.s.setValue("intestazione", i.per_json())
+        self.s.setValue("agg_intestazione", agg if agg is not None else int(time.time() * 1000))
 
-    def salva_commissione(self, c):
+    def salva_commissione(self, c, agg=None):
         self.commissione = c
         self.s.setValue("commissione_percentuale", c.percentuale_default)
         self.s.setValue("commissione_base", c.base_calcolo)
+        self.s.setValue("agg_commissione", agg if agg is not None else int(time.time() * 1000))
+
+    def _intero(self, k):
+        try:
+            return int(self.s.value(k, 0) or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    @property
+    def agg_intestazione(self):
+        """Ultima modifica (0 = mai cambiata qui: vince quella degli altri dispositivi)."""
+        return self._intero("agg_intestazione")
+
+    @property
+    def agg_commissione(self):
+        return self._intero("agg_commissione")
+
+    # ── Google Drive ──
+    @property
+    def dispositivo(self):
+        """Nome casuale di questo computer, per il suo file su Drive (come sul telefono)."""
+        d = self.s.value("dispositivo", "") or ""
+        if not d:
+            d = secrets.token_hex(8)
+            self.s.setValue("dispositivo", d)
+        return d
+
+    @property
+    def drive(self):
+        v = self.s.value("drive", False)
+        return v is True or str(v).lower() == "true"
+
+    @property
+    def drive_account(self):
+        return self.s.value("drive_account", "") or ""
+
+    def imposta_drive(self, si, account=""):
+        self.s.setValue("drive", bool(si))
+        self.s.setValue("drive_account", account if si else "")
+        self.salva_drive_letti({}, "")
+        if not si:
+            for k in ("drive_ultima", "drive_altri", "drive_ultimo_altri"):
+                self.s.setValue(k, 0)
+
+    @property
+    def drive_letti(self):
+        """File degli altri dispositivi già uniti (nome → data di modifica)."""
+        try:
+            return {str(k): int(v) for k, v in json.loads(self.s.value("drive_letti", "{}") or "{}").items()}
+        except (TypeError, ValueError):
+            return {}
+
+    @property
+    def drive_impronta(self):
+        return self.s.value("drive_impronta", "") or ""
+
+    def salva_drive_letti(self, letti, impronta):
+        self.s.setValue("drive_letti", json.dumps(letti))
+        self.s.setValue("drive_impronta", impronta)
 
     @property
     def cifre_nascoste(self):

@@ -27,7 +27,9 @@ a = Analysis(
     datas=[(LICENZE, "licenze"), (os.path.join(ROOT, "assets", "tk-clienti-512.png"), "assets"),
            (os.path.join(ROOT, "assets", "font"), os.path.join("assets", "font"))],
     hiddenimports=["certifi", "tkclienti.tk_licenza", "tkclienti.tk_licenza_qt", "tkclienti.tk_aggiornamento",
-                   "tkclienti.sincronia", "tkclienti.tk_coppia", "tkclienti.demo", "tkclienti.tk_linux"],
+                   "tkclienti.sincronia", "tkclienti.tk_coppia", "tkclienti.demo", "tkclienti.tk_linux",
+                   "tkclienti.sincro", "tkclienti._oauth", "tkclienti.vault", "secretstorage", "jeepney",
+                   "jeepney.io.blocking"],
     excludes=["tkinter", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtWebEngineCore", "PySide6.QtMultimedia",
               "PySide6.QtPdf"],
 )

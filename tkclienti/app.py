@@ -3,6 +3,7 @@ telefono, coppia con tk-note, aggiornamenti e avvio."""
 # Copyright (C) 2026 Pietro De Filippis (TecnikGeek) — AGPL-3.0-or-later, vedi COPYING
 import os
 import sys
+import threading
 import time
 import traceback
 
@@ -11,7 +12,7 @@ from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QProgressBar,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from tkclienti import ACCENTO, ACCENTO_SCURO, APP_TITLE, URL_SORGENTE, VERSION, coppia, pro, updater
+from tkclienti import ACCENTO, ACCENTO_SCURO, APP_TITLE, URL_SORGENTE, VERSION, coppia, pro, updater, vault
 from tkclienti.archivio import CLIENTI, LISTINO, NOME_DATABASE, PREVENTIVI, Archivio, apri_database
 from tkclienti.formati import data_ora
 from tkclienti.grafica import TkDialog, avviso, etichetta, ic, mini, ombra, pulsante, stile_completo
@@ -21,6 +22,7 @@ from tkclienti.pagine_altro import PaginaAndamento, PaginaImpostazioni
 from tkclienti.pagine_clienti import PaginaCliente, PaginaClienti, PaginaHome, PaginaModificaCliente
 from tkclienti.pagine_magazzino import PaginaArticolo, PaginaMagazzino
 from tkclienti.pagine_preventivi import PaginaModuloPreventivo, PaginaPreventivi, PaginaPreventivo
+from tkclienti.sincro import AccessoGoogle, Drive, ErroreRete, Frase, SincroClienti
 from tkclienti.sincronia import Sincronia
 from tkclienti.util import IS_LINUX, IS_WIN, Settings, cartella_licenze, create_desktop_shortcut, data_dir, \
     is_installed, log_dir
@@ -207,6 +209,85 @@ SEZIONI = [("home", "Panoramica", "grafico"), ("clienti", "Clienti", "persone"),
            ("andamento", "Andamento", "euro"), None, ("impostazioni", "Impostazioni", "impostazioni")]
 
 
+class Regista(QObject):
+    """Quando sincronizzare con Google Drive (come il Regista del telefono e di tk-note): subito all'avvio, fra poco
+    dopo una modifica, ogni 30 secondi e quando si torna sulla finestra. Il lavoro gira in un thread; l'esito torna
+    qui."""
+    cambiato = Signal()
+    _finito = Signal(str, object)
+
+    def __init__(self, impostazioni):
+        super().__init__()
+        self.impostazioni = impostazioni
+        self.lavoro = None
+        self.in_corso = False
+        self.esito = ""
+        self._ancora = False
+        self._attesa = QTimer(self, singleShot=True, interval=3000, timeout=self.subito)
+        self._finito.connect(self._fine)
+
+    @property
+    def attiva(self):
+        return self.lavoro is not None
+
+    @property
+    def in_attesa(self):
+        return self._attesa.isActive() or self._ancora
+
+    def fra_poco(self):
+        """Dopo una modifica."""
+        if self.lavoro is None:
+            return
+        if self.in_corso:
+            self._ancora = True
+            return
+        self._attesa.start()
+
+    def subito(self):
+        l = self.lavoro
+        if l is None or self.in_corso:
+            return
+        self._attesa.stop()
+        self.in_corso = True
+        self._ancora = False
+        self.cambiato.emit()
+        threading.Thread(target=self._gira, args=(l,), daemon=True).start()
+
+    def _gira(self, l):
+        info = None
+        try:
+            info = l()
+            esito = "Tutto OK"
+        except Frase as e:
+            esito = str(e)
+        except ErroreRete as e:
+            scrivi_log(f"sincronizzazione, rete: {e}")
+            esito = "Senza Internet: riprovo più tardi."
+        except Exception:  # noqa: BLE001
+            scrivi_log("sincronizzazione non riuscita:\n" + traceback.format_exc())
+            esito = "Non riuscita: riprovo più tardi."
+        self._finito.emit(esito, info)
+
+    def _fine(self, esito, info):
+        self.in_corso = False
+        if self.lavoro is None:  # scollegata nel frattempo
+            self.esito = ""
+            self.cambiato.emit()
+            return
+        self.esito = esito
+        for k, v in (info or {}).items():
+            self.impostazioni.setValue(k, v)
+        self.cambiato.emit()
+        if self._ancora:
+            self.fra_poco()
+
+    def cambia(self, nuovo):
+        self.lavoro = nuovo
+        self.esito = ""
+        self._attesa.stop()
+        self.cambiato.emit()
+
+
 class MainWindow(QMainWindow):
     """È anche il «contesto» che le pagine ricevono: archivio, impostazioni, sincronia e navigazione."""
 
@@ -214,6 +295,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.impostazioni, self.archivio = impostazioni, archivio
         self.sincronia = Sincronia(archivio, impostazioni)
+        self.accesso = AccessoGoogle(vault)
+        self.regista = Regista(impostazioni)
         self.manifest = None
         self.check_thread = None
         self.lavori = []
@@ -262,6 +345,7 @@ class MainWindow(QMainWindow):
         archivio.ascolta(self.ponte.dati.emit)
         archivio.on_modifica = self._modificato
         self.sincronia.on_stato = self.ponte.stato.emit
+        self.regista.cambiato.connect(self._stato_drive)
 
         for tasto, f in (("Ctrl+N", lambda: self.nuovo_preventivo()), ("Ctrl+Shift+N", lambda: self.modifica_cliente()),
                          ("Ctrl+F", self._ctrl_f), ("Esc", self._esc), ("F5", self.sincronizza_tutto)):
@@ -270,6 +354,9 @@ class MainWindow(QMainWindow):
         # ogni 15 secondi: salva nei file collegati le modifiche ferme da 2 minuti
         self.giro = QTimer(self, interval=15000, timeout=self._salva_in_attesa)
         self.giro.start()
+        # Google Drive: le novità degli altri dispositivi ogni 30 secondi
+        self.giro_drive = QTimer(self, interval=30000, timeout=self.regista.subito)
+        self.giro_drive.start()
         # coppia con tk-note: battito ogni 10 secondi, casella delle richieste ogni 2
         coppia.battito()
         self.timer_battito = QTimer(self, interval=10000, timeout=coppia.battito)
@@ -488,6 +575,7 @@ class MainWindow(QMainWindow):
     # ── sincronizzazione con i file collegati ──
     def _modificato(self, d):
         self.sincronia.pianifica(d)
+        self.regista.fra_poco()
         self.ponte.stato.emit()
 
     def _collegati(self):
@@ -496,6 +584,21 @@ class MainWindow(QMainWindow):
     def _stato_sync(self):
         s = self.sincronia
         collegati = self._collegati()
+        r = self.regista
+        if r.attiva:
+            if r.in_corso:
+                self.barra_sync.setRange(0, 0)
+                testo = "Sto sincronizzando con Google Drive…"
+            else:
+                self.barra_sync.setRange(0, 1)
+                self.barra_sync.setValue(0)
+                if r.esito == "Tutto OK":
+                    u = self._intero("drive_ultima")
+                    testo = "Sincronizzato con Google Drive" + (f" · {data_ora(u)}" if u else "")
+                else:
+                    testo = r.esito or "Google Drive collegato"
+            self.l_stato.setText(testo)
+            return
         if s.occupati or self._in_sync:
             self.barra_sync.setRange(0, 0)
             testo = "Sto sincronizzando i file…"
@@ -517,7 +620,144 @@ class MainWindow(QMainWindow):
         else:
             self._stato_sync()
 
+    def _intero(self, k):
+        try:
+            return int(self.impostazioni.value(k, 0) or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def _stato_drive(self):
+        self._stato_sync()
+        p = self.radici["impostazioni"]
+        p.sporca = True
+        if self._pagina_attuale() is p:
+            p.aggiorna()
+
+    # ── Google Drive ──
+    def _lavoro_sync(self):
+        """Gira nel thread del regista: niente finestre qui."""
+        temp = os.path.join(data_dir(), "tmp")
+        os.makedirs(temp, exist_ok=True)
+        drive = Drive(self.accesso)
+        prima = self.impostazioni.agg_intestazione
+        s = SincroClienti(self.archivio, self.impostazioni, drive, self.impostazioni.dispositivo, temp)
+        s.esegui()
+        info = {"drive_ultima": int(time.time() * 1000), "drive_altri": s.altri,
+                "drive_ultimo_altri": int(s.ultimo_altri.timestamp() * 1000) if s.ultimo_altri else 0}
+        if self.impostazioni.agg_intestazione != prima:
+            info["intestazione_arrivata"] = True
+        if not self.impostazioni.drive_account:
+            try:
+                info["drive_account"] = drive.account()
+            except Exception:  # noqa: BLE001
+                pass
+        return info
+
+    def avvia_drive(self):
+        if self.impostazioni.drive and self.accesso.collegato():
+            self.regista.cambia(self._lavoro_sync)
+            self.regista.subito()
+
+    def collega_drive(self):
+        from tkclienti.grafica import conferma
+        collegati = [d for d in (CLIENTI, PREVENTIVI) if self.impostazioni.file(d).collegato]
+        testo = ("Clienti, preventivi, listino e intestazione vengono salvati nello spazio riservato alle app del tuo "
+                 "Google Drive e restano uguali su tutti i computer e i telefoni collegati allo stesso account. "
+                 "tk-clienti non vede gli altri tuoi file.")
+        if collegati:
+            testo += ("\n\nI file collegati di clienti e preventivi non serviranno più: restano dove sono e potrai "
+                      "sempre importarli o esportarli.")
+        testo += "\n\nSi apre il browser: scegli l'account e lascia spuntato il permesso su Google Drive."
+        if not conferma(self, "Collegare Google Drive?", testo, si="Collega", tipo="domanda"):
+            return
+        # prima si salvano nei file le modifiche in attesa, così i file collegati restano completi
+        try:
+            self.sincronia.salva_in_attesa(tutti=True)
+        except Exception:  # noqa: BLE001
+            scrivi_log("salvataggio prima di Drive:\n" + traceback.format_exc())
+        stop = {"v": False}
+        attesa = Attesa(self, "Collegamento a Google Drive", "Completa l'accesso nel browser che si è aperto, poi "
+                                                             "torna qui.", annullabile=True)
+        attesa.annullato.connect(lambda: stop.__setitem__("v", True))
+        w = Worker(lambda: self.accesso.collega(annullato=lambda: stop["v"]), self)
+
+        def fatto(email):
+            attesa.accept()
+            self.impostazioni.imposta_drive(True, email or "")
+            for d in collegati:
+                self.impostazioni.scollega(d)
+            self.regista.cambia(self._lavoro_sync)
+            self.regista.subito()
+            self.avvisa("Google Drive collegato" + (": i file collegati di clienti e preventivi sono stati scollegati"
+                                                    if collegati else ""))
+
+        def fallito(e):
+            attesa.reject()
+            if stop["v"]:
+                return
+            if isinstance(e, Frase):
+                avviso(self, str(e))
+            else:
+                scrivi_log(f"collegamento Drive: {e!r}")
+                avviso(self, "Non sono riuscito a collegare Google Drive. Controlla la connessione e riprova.")
+        w.done.connect(fatto)
+        w.failed.connect(fallito)
+        w.start()
+        attesa.exec()
+
+    def scollega_drive(self, cancella=False):
+        from tkclienti.grafica import conferma
+        if cancella:
+            ok = conferma(self, "Cancellare i dati su Google Drive?",
+                          "Quello che c'è su questo computer resta. Gli altri dispositivi collegati li caricheranno di "
+                          "nuovo: scollega prima quelli.", si="Cancella", tipo="cestino")
+        else:
+            ok = conferma(self, "Scollegare Google Drive?",
+                          "I dati restano su questo computer e su Google Drive, ma non si sincronizzano più.",
+                          si="Scollega", tipo="domanda")
+        if not ok:
+            return
+        if self.regista.in_corso:
+            avviso(self, "Sto sincronizzando: riprova fra poco.")
+            return
+        vecchio = self.regista.lavoro
+        self.regista.cambia(None)
+
+        def lavoro():
+            if cancella:
+                temp = os.path.join(data_dir(), "tmp")
+                os.makedirs(temp, exist_ok=True)
+                SincroClienti(self.archivio, self.impostazioni, Drive(self.accesso), self.impostazioni.dispositivo,
+                              temp).svuota()
+            self.accesso.scollega()
+
+        def fatto(_):
+            self.impostazioni.imposta_drive(False)
+            self.regista.cambiato.emit()
+            self.avvisa("Google Drive scollegato")
+
+        attesa = Attesa(self, "Scollego Google Drive", "Un momento…")
+        w = Worker(lavoro, self)
+
+        def fine(r):
+            attesa.accept()
+            fatto(r)
+
+        def fallito(e):
+            attesa.reject()
+            self.regista.cambia(vecchio)
+            scrivi_log(f"scollegamento Drive: {e!r}")
+            avviso(self, "Non sono riuscito a scollegare Google Drive. Controlla la connessione e riprova.")
+        w.done.connect(fine)
+        w.failed.connect(fallito)
+        w.start()
+        attesa.exec()
+
     def sincronizza_tutto(self):
+        if self.regista.attiva:
+            self.regista.subito()
+            if not self._collegati():
+                return
         if not self._collegati():
             self.sezione("impostazioni")
             self.avvisa("Collega i file del listino, dei clienti e dei preventivi per averli uguali sul telefono")
@@ -564,6 +804,7 @@ class MainWindow(QMainWindow):
         self._in_sottofondo(lavoro, fatto)
 
     def all_avvio(self):
+        self.avvia_drive()
         if not self._collegati():
             return
         self._in_sync = True
@@ -599,6 +840,7 @@ class MainWindow(QMainWindow):
         if e.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
             QTimer.singleShot(0, self._arrivi)
             self._di_nuovo_qui()
+            self.regista.subito()
         super().changeEvent(e)
 
     def resizeEvent(self, e):
@@ -610,6 +852,18 @@ class MainWindow(QMainWindow):
         coppia.battito(chiuso=True)
         for w in list(self.lavori):
             w.wait(20000)
+        r = self.regista
+        if not self.chiusura_per_aggiornamento and r.attiva and (r.in_attesa or r.in_corso):
+            # quello che aspettava parte prima di chiudere (al massimo 20 secondi)
+            from PySide6.QtCore import QEventLoop
+            loop = QEventLoop()
+            QTimer.singleShot(20000, loop.quit)
+            r.cambiato.connect(lambda: (not r.in_corso) and loop.quit())
+            self.l_stato.setText("Sincronizzo con Google Drive prima di chiudere…")
+            if not r.in_corso:
+                r.subito()
+            if r.in_corso:
+                loop.exec()
         if self.sincronia.in_attesa:  # anche prima di un aggiornamento: niente modifiche perse
             self.l_stato.setText("Salvo nei file prima di chiudere…")
             QApplication.processEvents()
@@ -626,9 +880,9 @@ class MainWindow(QMainWindow):
             pro.licenza(), APP_TITLE, VERSION, "Clienti, listino con magazzino e preventivi in PDF. Gli stessi dati "
                                                "dell'app per telefono.",
             render_icon(136), ACCENTO,
-            dati=[("I tuoi dati", data_dir(), "Clienti, listino e preventivi restano su questo computer e, se li "
-                                              "colleghi, nei tre file della tua cartella di Dropbox, Google Drive o "
-                                              "OneDrive.")],
+            dati=[("I tuoi dati", data_dir(), "Clienti, listino e preventivi restano su questo computer e, se colleghi "
+                                              "Google Drive, nello spazio riservato alle app del tuo account Google "
+                                              "(tk-clienti non vede gli altri tuoi file).")],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
             su_aggiornamenti=lambda: self.check_updates(True),
             su_icona_desktop=self._icona_desktop if IS_WIN else None,

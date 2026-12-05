@@ -20,12 +20,17 @@ jobs:
       - name: Prepara il runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 desktop-file-utils
+          sudo apt-get install -y -qq libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 gnome-keyring dbus-x11 desktop-file-utils
+      # accesso a Google Drive: client OAuth «App desktop» dal segreto del repo, mai scritto nel codice
+      - name: Accesso a Google Drive
+        env:
+          TK_CLIENTI_OAUTH: ${{ secrets.TK_CLIENTI_OAUTH }}
+        run: python3 -c "import json,os; j=json.loads(os.environ['TK_CLIENTI_OAUTH']); open('tkclienti/_oauth.py','w').write('CLIENT_ID = %r' % j['client_id'] + chr(10) + 'CLIENT_SECRET = %r' % j['client_secret'] + chr(10))"
       - name: Build
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
-          bash linux/build_linux.sh
+          dbus-run-session -- bash -c 'printf "prova-ci" | gnome-keyring-daemon --unlock --components=secrets >/dev/null && bash linux/build_linux.sh'
       # l'AppImage va nella release del repo (lo spazio degli artifact di Actions è condiviso e si riempie);
       # la release si crea solo da main: le prove sui rami non devono comparire pubbliche
       - name: Carica l'AppImage nella release

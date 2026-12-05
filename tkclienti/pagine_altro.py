@@ -269,7 +269,7 @@ def _descrizione(testo):
 class PaginaImpostazioni(Pagina):
     def __init__(self, ctx):
         super().__init__(ctx, "Impostazioni")
-        self.l_sotto.setText("Commissione, file collegati e intestazione del PDF")
+        self.l_sotto.setText("Google Drive, commissione, listino, file e intestazione del PDF")
         c = ctx.impostazioni.commissione
         self.perc = Campo("Percentuale predefinita (%)", percentuale(c.percentuale_default)
                           if c.percentuale_default > 0 else "", suggerimento="es. 5", numeri=True)
@@ -299,23 +299,112 @@ class PaginaImpostazioni(Pagina):
 
     def aggiorna(self):
         from tkclienti.comuni import svuota
+        imp = self.ctx.impostazioni
+        v = imp.value("intestazione_arrivata", False)
+        if v is True or str(v).lower() == "true":
+            # intestazione o commissione arrivate da un altro dispositivo: i campi mostrano quelle
+            imp.setValue("intestazione_arrivata", False)
+            it = imp.intestazione.per_json()
+            for k, c in self.campi.items():
+                c.imposta(str(it.get(k) or ""))
         svuota(self.box_listino)
         svuota(self.box_dati)
         self.riempi()
         self.sporca = False
 
     def riempi(self):
+        drive = self.ctx.impostazioni.drive
         self.box_listino.addWidget(self._card_listino())
         dx = self.box_dati
-        dx.addWidget(self._card_dati(CLIENTI, "Clienti", "File con la tua anagrafica clienti e l'intestazione dei PDF. "
-                                                         "Lo stesso file collegato nell'app del telefono: i dati "
-                                                         "restano uguali sui due.", "persone", ACCENTO,
+        dx.addWidget(self._card_drive())
+        dx.addWidget(self._card_dati(CLIENTI, "Clienti", "Si sincronizzano da soli con Google Drive. Qui importi un file "
+                                                         "di clienti o ne esporti una copia." if drive else
+                                     "File con la tua anagrafica clienti e l'intestazione dei PDF. "
+                                     "Lo stesso file collegato nell'app del telefono: i dati restano uguali sui due.",
+                                     "persone", ACCENTO,
                                      ("Clienti nel computer", str(len(self.ctx.archivio.clienti)))))
-        dx.addWidget(self._card_dati(PREVENTIVI, "Preventivi", "File con i tuoi preventivi, le righe e i movimenti di "
-                                                               "magazzino. Tienilo nel TUO spazio cloud personale.",
+        dx.addWidget(self._card_dati(PREVENTIVI, "Preventivi", "Si sincronizzano da soli con Google Drive, con le righe "
+                                                               "e i movimenti di magazzino. Qui importi un file o ne "
+                                                               "esporti una copia." if drive else
+                                     "File con i tuoi preventivi, le righe e i movimenti di "
+                                     "magazzino. Tienilo nel TUO spazio cloud personale.",
                                      "preventivo", VERDE,
                                      ("Preventivi nel computer", str(len(self.ctx.archivio.preventivi)))))
-        dx.addWidget(self._card_cartella())
+        if not drive:
+            dx.addWidget(self._card_cartella())
+
+    # ───────────────────────── Google Drive ─────────────────────────
+    def _card_drive(self):
+        ctx = self.ctx
+        imp, r = ctx.impostazioni, ctx.regista
+        k, v = card()
+        v.addLayout(titolo_card("Google Drive", "nuvola", ACCENTO))
+        if not imp.drive:
+            v.addWidget(_descrizione("I tuoi dati uguali su tutti i computer e i telefoni, e al sicuro se cambi "
+                                     "computer. Si sincronizzano da soli."))
+            v.addWidget(pulsante("Collega Google Drive", ctx.collega_drive, "nuvola", "accento", "#ffffff"))
+            return k
+
+        def intero(chiave):
+            try:
+                return int(imp.value(chiave, 0) or 0)
+            except (TypeError, ValueError):
+                return 0
+        v.addWidget(_descrizione("Clienti, preventivi, listino e intestazione si sincronizzano da soli."))
+        if imp.drive_account:
+            v.addWidget(info_riga("Account", imp.drive_account))
+        v.addWidget(info_riga("Stato", "Sto sincronizzando…" if r.in_corso else (r.esito or "—")))
+        ultima = intero("drive_ultima")
+        v.addWidget(info_riga("Ultima volta", data_ora(ultima) if ultima else "—"))
+        altri, ultimo = intero("drive_altri"), intero("drive_ultimo_altri")
+        v.addWidget(info_riga("Altri dispositivi", "nessuno: collega gli altri con la stessa email" if altri == 0 else
+                              f"{altri}" + (f", ultimo invio {data_ora(ultimo)}" if ultimo else "")))
+        if r.esito.startswith("Ricollega"):
+            v.addWidget(pulsante("Ricollega Google Drive", ctx.collega_drive, "collega", "accento", "#ffffff"))
+        b = QHBoxLayout()
+        b.setSpacing(8)
+        b.addWidget(pulsante("Sincronizza adesso", r.subito, "aggiorna", "accento", "#ffffff", "Sincronizza adesso (F5)"))
+        b.addWidget(pulsante("Scollega", lambda: ctx.scollega_drive(False), "chiudi", ""))
+        v.addLayout(b)
+        v.addWidget(pulsante("Scollega e cancella i dati su Google Drive", lambda: ctx.scollega_drive(True), "cestino",
+                             "", ROSSO))
+        if r.in_corso:
+            for w in k.findChildren(QWidget):
+                if hasattr(w, "clicked"):
+                    w.setEnabled(False)
+        return k
+
+    def _importa(self, d):
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, f"Importa il file {NOMI_FILE[d]}",
+                                                  self._cartella(), "File JSON (*.json);;Tutti i file (*)")
+        if not percorso:
+            return
+        self._ricorda(percorso)
+        if not conferma(self.ctx.finestra, f"Importare «{os.path.basename(percorso)}»?",
+                        "I dati del computer di questo tipo verranno SOSTITUITI con quelli del file, anche sugli altri "
+                        "dispositivi collegati a Google Drive.", si="Importa", tipo="domanda"):
+            return
+
+        def lavoro():
+            with open(percorso, "rb") as fh:
+                return self.ctx.sincronia.importa_byte(d, fh.read())
+        self._prova(lavoro, "Importo il file")
+        self.ctx.regista.fra_poco()
+
+    def _esporta(self, d):
+        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, f"Esporta il file {NOMI_FILE[d]}",
+                                                  os.path.join(self._cartella(), NOMI_FILE[d]), "File JSON (*.json)")
+        if not percorso:
+            return
+        self._ricorda(percorso)
+        try:
+            with open(percorso, "wb") as fh:
+                fh.write(self.ctx.sincronia.contenuto(d).byte)
+            self.ctx.avvisa(f"Copia salvata: {os.path.basename(percorso)}")
+        except OSError as e:
+            self.ctx.scrivi_log(f"esportazione: {e!r}")
+            avviso(self.ctx.finestra, "Non sono riuscito a salvare il file: scegli un'altra cartella.", "Non riuscito",
+                   "errore")
 
     # ───────────────────────── lavori in sottofondo ─────────────────────────
     def _prova(self, lavoro, titolo, finestra=True):
@@ -347,14 +436,15 @@ class PaginaImpostazioni(Pagina):
 
     def _salva_commissione(self):
         self.ctx.impostazioni.salva_commissione(ConfigCommissione(leggi_numero(self.perc.testo()), self.base))
+        self.ctx.regista.fra_poco()
         self.ctx.avvisa("Commissione salvata")
 
     # ───────────────────────── intestazione ─────────────────────────
     def _card_intestazione(self):
         k, v = card()
         v.addLayout(titolo_card("Intestazione dei preventivi PDF", "pdf", ROSSO))
-        v.addWidget(_descrizione("I dati della TUA attività: compaiono in cima al PDF e in fondo. Viaggiano nel file "
-                                 "dei clienti."))
+        v.addWidget(_descrizione("I dati della TUA attività: compaiono in cima al PDF e in fondo. Si sincronizzano "
+                                 "con gli altri dispositivi."))
         c = self.campi
         for x in (c["ragioneSociale"], c["indirizzo"], griglia_campi([c["cap"], c["provincia"]]), c["citta"],
                   griglia_campi([c["piva"], c["codiceFiscale"]]), griglia_campi([c["telefono"], c["email"]]),
@@ -367,7 +457,8 @@ class PaginaImpostazioni(Pagina):
         j = {k: c.testo().strip() for k, c in self.campi.items()}
         j["provincia"] = j.get("provincia", "").upper()
         self.ctx.impostazioni.salva_intestazione(Intestazione.da_json(j))
-        self.ctx.sincronia.pianifica(CLIENTI)  # l'intestazione viaggia nel file dei clienti
+        self.ctx.sincronia.pianifica(CLIENTI)  # l'intestazione viaggia nel file dei clienti e con Google Drive
+        self.ctx.regista.fra_poco()
         self.ctx.avvisa("Intestazione salvata")
 
     # ───────────────────────── file collegati ─────────────────────────
@@ -463,7 +554,14 @@ class PaginaImpostazioni(Pagina):
         occupato = d in s.occupati
         k, v = card()
         self._testa_file(v, titolo, descrizione, icona, colore, d)
-        if cfg.collegato:
+        if self.ctx.impostazioni.drive:
+            v.addWidget(info_riga(*contatore))
+            b = QHBoxLayout()
+            b.setSpacing(8)
+            b.addWidget(pulsante("Importa", lambda: self._importa(d), "scarica", "", colore))
+            b.addWidget(pulsante("Esporta", lambda: self._esporta(d), "carica", ""))
+            v.addLayout(b)
+        elif cfg.collegato:
             v.addWidget(info_riga("File", cfg.nome))
             v.addWidget(info_riga("Ultimo salvataggio", data_ora(cfg.ultimo) if cfg.ultimo > 0 else "—"))
             v.addWidget(info_riga(*contatore))

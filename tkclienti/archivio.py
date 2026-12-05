@@ -1,15 +1,15 @@
 """Archivio di tk-clienti (archivio.dart + database.dart): stesso database dell'app per telefono (tk_clienti.db,
-schema 3), clienti e preventivi in memoria (sono pochi), articoli letti a pagine (il listino può avere migliaia
+schema 4: uid per clienti, preventivi e movimenti e tabella «eliminati», per la sincronizzazione con Google Drive), clienti e preventivi in memoria (sono pochi), articoli letti a pagine (il listino può avere migliaia
 di righe). Gli import non rompono i vincoli tra le tabelle."""
 import sqlite3
 import threading
 from datetime import datetime
 
-from tkclienti.formati import adesso
+from tkclienti.formati import adesso, nuovo_uid
 from tkclienti.modelli import (ORIGINE_LISTINO, Articolo, Cliente, Movimento, Preventivo, RigaPreventivo)
 
 NOME_DATABASE = "tk_clienti.db"
-VERSIONE_DATABASE = 3
+VERSIONE_DATABASE = 4
 
 LISTINO, CLIENTI, PREVENTIVI = "listino", "clienti", "preventivi"
 DOMINI = (LISTINO, CLIENTI, PREVENTIVI)
@@ -47,6 +47,34 @@ SCHEMA = [
     "CREATE INDEX IF NOT EXISTS index_movimenti_magazzino_data ON movimenti_magazzino (data)",
 ]
 
+# schema 4: codice unico (gli articoli si riconoscono già dal codice) e cancellazioni
+SCHEMA_4 = [
+    "ALTER TABLE clienti ADD COLUMN uid TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE preventivi ADD COLUMN uid TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE movimenti_magazzino ADD COLUMN uid TEXT NOT NULL DEFAULT ''",
+    "CREATE TABLE IF NOT EXISTS eliminati (uid TEXT PRIMARY KEY NOT NULL, quando INTEGER NOT NULL)",
+]
+
+
+def assegna_uid(db):
+    """Dà un uid a chi non ce l'ha (dopo la migrazione e, per sicurezza, a ogni apertura)."""
+    for t in ("clienti", "preventivi", "movimenti_magazzino"):
+        db.execute(f"UPDATE {t} SET uid = lower(hex(randomblob(16))) WHERE uid = ''")
+
+
+def chiave_articolo(codice):
+    """Chiave di un articolo fra gli eliminati: gli articoli si riconoscono dal codice, su tutti i dispositivi."""
+    return f"art:{codice}"
+
+
+def segna_eliminato(db, uid, quando=None):
+    """Segna una cancellazione (la più recente vince)."""
+    if not uid:
+        return
+    db.execute("INSERT OR REPLACE INTO eliminati (uid, quando) "
+               "VALUES (?1, MAX(?2, COALESCE((SELECT quando FROM eliminati WHERE uid = ?1), 0)))",
+               (uid, quando if quando is not None else adesso()))
+
 
 class Avviso(Exception):
     """Errore con una frase da mostrare così com'è (come i `throw '...'` dell'app)."""
@@ -59,7 +87,7 @@ def apri_database(percorso):
     db.execute("PRAGMA foreign_keys = ON")
     versione = db.execute("PRAGMA user_version").fetchone()[0]
     if versione == 0:
-        for s in SCHEMA:
+        for s in SCHEMA + SCHEMA_4:
             db.execute(s)
     else:
         if versione < 2:
@@ -67,7 +95,13 @@ def apri_database(percorso):
         if versione < 3:
             db.execute("ALTER TABLE clienti ADD COLUMN commissionePerc REAL NOT NULL DEFAULT -1")
             db.execute("ALTER TABLE preventivi ADD COLUMN commissionePerc REAL NOT NULL DEFAULT -1")
+        if versione < 4:
+            for s in SCHEMA:  # tutte «IF NOT EXISTS»: crea solo le tabelle che mancassero
+                db.execute(s)
+            for s in SCHEMA_4:
+                db.execute(s)
     db.execute(f"PRAGMA user_version = {VERSIONE_DATABASE}")
+    assegna_uid(db)
     return db
 
 
@@ -83,6 +117,7 @@ class Archivio:
         self.preventivi = []
         self.n_articoli = 0
         self.giro = 0  # versione dei dati: cambia a ogni modifica
+        self.eliminati = {}  # cancellazioni da ricordare: uid (articoli: «art:» + codice) → momento
         self.on_modifica = None  # f(dominio): programma il salvataggio del file collegato
         self._ascoltatori = []
 
@@ -137,6 +172,7 @@ class Archivio:
             self.preventivi = sorted((Preventivo.da_riga(r) for r in self._query("SELECT * FROM preventivi")),
                                      key=lambda p: -p.data)
             self.n_articoli = self.db.execute("SELECT COUNT(*) FROM articoli").fetchone()[0]
+            self.eliminati = {r["uid"]: int(r["quando"]) for r in self._query("SELECT uid, quando FROM eliminati")}
             self.giro += 1
         self._avvisa()
 
@@ -170,6 +206,8 @@ class Archivio:
         with self.blocco:
             if c.id == 0:
                 c.createdAt = c.updatedAt = ora
+                if not c.uid:
+                    c.uid = nuovo_uid()
                 c.id = self._inserisci(self.db, "clienti", c.per_db(con_id=False))
             else:
                 c.updatedAt = ora
@@ -182,8 +220,11 @@ class Archivio:
         """False se ha preventivi (il database lo impedisce, come nell'app)."""
         if self.preventivi_di(c.id):
             return False
-        with self.blocco:
-            self.db.execute("DELETE FROM clienti WHERE id = ?", (c.id,))
+
+        def lavoro(db):
+            db.execute("DELETE FROM clienti WHERE id = ?", (c.id,))
+            segna_eliminato(db, c.uid)
+        self._transazione(lavoro)
         self.ricarica()
         self._modificato([CLIENTI])
         return True
@@ -224,22 +265,36 @@ class Archivio:
                 a.createdAt = a.updatedAt = ora
                 a.id = self._inserisci(self.db, "articoli", a.per_db(con_id=False))
             else:
+                prima = self.articolo(a.id)
                 a.updatedAt = ora
-                self._aggiorna(self.db, "articoli", a.per_db(con_id=False), a.id)
+
+                def lavoro(db):
+                    self._aggiorna(db, "articoli", a.per_db(con_id=False), a.id)
+                    # codice cambiato: per gli altri dispositivi il vecchio articolo non c'è più
+                    if prima is not None and prima.codice != a.codice:
+                        segna_eliminato(db, chiave_articolo(prima.codice), ora)
+                self._transazione(lavoro)
         self.ricarica()
         self._modificato([LISTINO])
         return a.id
 
     def elimina_articolo(self, a):
-        with self.blocco:
-            self.db.execute("DELETE FROM articoli WHERE id = ?", (a.id,))  # i movimenti vanno via con lui
+        def lavoro(db):
+            db.execute("DELETE FROM articoli WHERE id = ?", (a.id,))  # i movimenti vanno via con lui
+            segna_eliminato(db, chiave_articolo(a.codice))
+        self._transazione(lavoro)
         self.ricarica()
         self._modificato([LISTINO, PREVENTIVI])
 
     def elimina_tutti_articoli(self):
         """Svuota il magazzino (solo gli articoli): non riscrive il file del listino."""
-        with self.blocco:
-            self.db.execute("DELETE FROM articoli")
+        ora = adesso()
+
+        def lavoro(db):
+            for r in db.execute("SELECT codice FROM articoli").fetchall():
+                segna_eliminato(db, chiave_articolo(r[0]), ora)
+            db.execute("DELETE FROM articoli")
+        self._transazione(lavoro)
         self.ricarica()
         self._modificato([PREVENTIVI])
 
@@ -251,7 +306,7 @@ class Archivio:
         def lavoro(db):
             db.execute("UPDATE articoli SET giacenza = ?, updatedAt = ? WHERE id = ?", (nuova, adesso(), a.id))
             self._inserisci(db, "movimenti_magazzino", Movimento(
-                articoloId=a.id, tipo=tipo, quantita=delta, giacenzaPrecedente=precedente, giacenzaNuova=nuova,
+                uid=nuovo_uid(), articoloId=a.id, tipo=tipo, quantita=delta, giacenzaPrecedente=precedente, giacenzaNuova=nuova,
                 causale=causale, riferimento=riferimento).per_db(con_id=False))
         self._transazione(lavoro)
         self.ricarica()
@@ -282,12 +337,18 @@ class Archivio:
         """Toglie gli articoli del listino che non sono più nel file (quelli «manuali» restano)."""
         if not codici_presenti:
             return 0
-        via = [r["id"] for r in self._query("SELECT id, codice FROM articoli WHERE origine = ?", (ORIGINE_LISTINO,))
-               if r["codice"] not in codici_presenti]
-        with self.blocco:
+        righe = [r for r in self._query("SELECT id, codice FROM articoli WHERE origine = ?", (ORIGINE_LISTINO,))
+                 if r["codice"] not in codici_presenti]
+        via = [r["id"] for r in righe]
+        ora = adesso()
+
+        def lavoro(db):
+            for r in righe:
+                segna_eliminato(db, chiave_articolo(r["codice"]), ora)
             for i in range(0, len(via), 500):
                 pezzo = via[i:i + 500]
-                self.db.execute(f"DELETE FROM articoli WHERE id IN ({','.join('?' * len(pezzo))})", pezzo)
+                db.execute(f"DELETE FROM articoli WHERE id IN ({','.join('?' * len(pezzo))})", pezzo)
+        self._transazione(lavoro)
         if via:
             self.ricarica()
         return len(via)
@@ -323,6 +384,8 @@ class Archivio:
             if p.id == 0:
                 if not p.numero:
                     p.numero = self.genera_numero(db)
+                if not p.uid:
+                    p.uid = nuovo_uid()
                 p.createdAt = p.updatedAt = ora
                 p.id = self._inserisci(db, "preventivi", p.per_db(con_id=False))
             else:
@@ -345,8 +408,10 @@ class Archivio:
         self._modificato([PREVENTIVI])
 
     def elimina_preventivo(self, p):
-        with self.blocco:
-            self.db.execute("DELETE FROM preventivi WHERE id = ?", (p.id,))  # le righe vanno via con lui
+        def lavoro(db):
+            db.execute("DELETE FROM preventivi WHERE id = ?", (p.id,))  # le righe vanno via con lui
+            segna_eliminato(db, p.uid)
+        self._transazione(lavoro)
         self.ricarica()
         self._modificato([PREVENTIVI])
 
@@ -366,9 +431,13 @@ class Archivio:
     def sostituisci_clienti(self, nuovi):
         """Clienti del file al posto di quelli del computer; chi ha preventivi qui ma non è nel file resta
         (altrimenti i preventivi resterebbero senza cliente). Restituisce quanti ne ha tenuti così."""
+        ora = adesso()
+
         def lavoro(db):
             tenuti = 0
             ids = {c.id for c in nuovi}
+            uid_di = {int(r[0]): r[1] for r in db.execute("SELECT id, uid FROM clienti").fetchall()}
+            morti = {r[0] for r in db.execute("SELECT uid FROM eliminati").fetchall()}
             con_prev = {int(r[0]) for r in db.execute("SELECT DISTINCT clienteId FROM preventivi").fetchall()}
             presenti = {int(r[0]) for r in db.execute("SELECT id FROM clienti").fetchall()}
             for id_ in presenti:
@@ -378,7 +447,14 @@ class Archivio:
                     tenuti += 1
                 else:
                     db.execute("DELETE FROM clienti WHERE id = ?", (id_,))
+                    segna_eliminato(db, uid_di.get(id_, ""), ora)
             for c in nuovi:
+                if not c.uid:
+                    c.uid = uid_di.get(c.id) or nuovo_uid()
+                # tornato dal file dopo essere stato cancellato: diventa la modifica più recente, anche per gli altri
+                if c.uid in morti:
+                    c.updatedAt = ora
+                    db.execute("DELETE FROM eliminati WHERE uid = ?", (c.uid,))
                 if c.id in presenti:
                     self._aggiorna(db, "clienti", c.per_db(con_id=False), c.id)
                 else:
@@ -400,8 +476,22 @@ class Archivio:
         id_articoli = {int(r["id"]) for r in self._query("SELECT id FROM articoli")}
         id_prev = {p.id for p in prev}
 
+        ora = adesso()
+
         def lavoro(db):
             saltati = 0
+            prima = {int(r[0]): r[1] for r in db.execute("SELECT id, uid FROM preventivi").fetchall()}
+            morti = {r[0] for r in db.execute("SELECT uid FROM eliminati").fetchall()}
+            for p in prev:
+                if not p.uid:
+                    p.uid = prima.get(p.id) or nuovo_uid()
+                if p.uid in morti:
+                    p.updatedAt = ora
+                    db.execute("DELETE FROM eliminati WHERE uid = ?", (p.uid,))
+            restano = {p.uid for p in prev}
+            for u in prima.values():
+                if u not in restano:
+                    segna_eliminato(db, u, ora)
             db.execute("DELETE FROM righe_preventivo")
             db.execute("DELETE FROM preventivi")
             db.execute("DELETE FROM movimenti_magazzino")
@@ -412,6 +502,8 @@ class Archivio:
                     self._inserisci(db, "righe_preventivo", r.per_db())
             for m in mov:
                 if m.articoloId in id_articoli:
+                    if not m.uid:
+                        m.uid = nuovo_uid()
                     self._inserisci(db, "movimenti_magazzino", m.per_db())
                 else:
                     saltati += 1
