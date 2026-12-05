@@ -361,6 +361,8 @@ class PaginaImpostazioni(Pagina):
         v.addWidget(_descrizione("Clienti, preventivi, listino e intestazione si sincronizzano da soli."))
         if imp.drive_account:
             v.addWidget(info_riga("Account", imp.drive_account))
+        from tkclienti import cartella_drive
+        v.addWidget(info_riga("Cartella", cartella_drive.nome_cartella(imp)))
         v.addWidget(info_riga("Stato", "Sto sincronizzando…" if r.in_corso else (r.esito or "—")))
         ultima = intero("drive_ultima")
         v.addWidget(info_riga("Ultima volta", nuvola.data_ora_coppia(ultima) if ultima else "—"))
@@ -374,6 +376,7 @@ class PaginaImpostazioni(Pagina):
         b.addWidget(pulsante("Sincronizza adesso", r.subito, "aggiorna", "accento", "#ffffff", "Sincronizza adesso (F5)"))
         b.addWidget(pulsante("Scollega", lambda: ctx.scollega_drive(False), "chiudi", ""))
         v.addLayout(b)
+        v.addWidget(pulsante("Scegli la cartella", lambda: cartella_drive.scegli_cartella(ctx), "cartella", ""))
         v.addWidget(pulsante("Scollega e cancella i dati su Google Drive", lambda: ctx.scollega_drive(True), "cestino",
                              "", ROSSO))
         if r.in_corso:

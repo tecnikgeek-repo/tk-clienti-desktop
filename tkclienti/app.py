@@ -12,7 +12,8 @@ from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QProgressBar,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from tkclienti import ACCENTO, ACCENTO_SCURO, APP_TITLE, URL_SORGENTE, VERSION, coppia, pro, updater, vault
+from tkclienti import (ACCENTO, ACCENTO_SCURO, APP_TITLE, URL_SORGENTE, VERSION, cartella_drive, coppia, pro, updater,
+                       vault)
 from tkclienti.archivio import CLIENTI, LISTINO, NOME_DATABASE, PREVENTIVI, Archivio, apri_database
 from tkclienti.formati import data_ora
 from tkclienti.grafica import TkDialog, avviso, etichetta, ic, mini, ombra, pulsante, stile_completo
@@ -650,7 +651,8 @@ class MainWindow(QMainWindow):
         """Gira nel thread del regista: niente finestre qui."""
         temp = os.path.join(data_dir(), "tmp")
         os.makedirs(temp, exist_ok=True)
-        drive = Drive(self.accesso)
+        cartella_drive.segui(self)  # la cartella scelta su un altro dispositivo
+        drive = cartella_drive.drive_scelto(self)
         prima = self.impostazioni.agg_intestazione
         s = SincroClienti(self.archivio, self.impostazioni, drive, self.impostazioni.dispositivo, temp)
         s.esegui()
@@ -667,6 +669,12 @@ class MainWindow(QMainWindow):
             except Exception:  # noqa: BLE001
                 pass
         return info
+
+    def svuota_drive(self, drive):
+        """Toglie i file di tk-clienti da [drive] (dopo uno spostamento di cartella)."""
+        temp = os.path.join(data_dir(), "tmp")
+        os.makedirs(temp, exist_ok=True)
+        SincroClienti(self.archivio, self.impostazioni, drive, self.impostazioni.dispositivo, temp).svuota()
 
     def avvia_drive(self):
         if self.impostazioni.drive and self.accesso.collegato():
@@ -742,7 +750,7 @@ class MainWindow(QMainWindow):
             if cancella:
                 temp = os.path.join(data_dir(), "tmp")
                 os.makedirs(temp, exist_ok=True)
-                SincroClienti(self.archivio, self.impostazioni, Drive(self.accesso), self.impostazioni.dispositivo,
+                SincroClienti(self.archivio, self.impostazioni, cartella_drive.drive_scelto(self), self.impostazioni.dispositivo,
                               temp).svuota()
             c = coppia.coppia_nuvola(self)
             c.svuota() if cancella else c.togli_presenza()

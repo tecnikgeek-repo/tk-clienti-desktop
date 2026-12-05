@@ -126,6 +126,8 @@ class Impostazioni:
         if not si:
             for k in ("drive_ultima", "drive_altri", "drive_ultimo_altri"):
                 self.s.setValue(k, 0)
+            for k in ("drive_cartella", "drive_cartella_nome"):  # resta scelta nello spazio Google per gli altri
+                self.s.setValue(k, "")
 
     @property
     def drive_letti(self):

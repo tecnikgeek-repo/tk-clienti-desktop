@@ -80,17 +80,7 @@ def cliente_da_coppia(archivio, x):
     telefono, altrimenti uno nuovo. Il legame con la cartella si ricorda. I contatti che mancano si completano,
     quelli già scritti non si toccano. Restituisce l'id."""
     x = {k: x.get(k, "") for k in _CAMPI}
-    nome, tel = _normale(x["nome"]), _cifre(x["telefono"])
-    trovato = None
-    if x["rif"]:
-        trovato = next((c for c in archivio.clienti if c.uid == x["rif"]), None)
-    if trovato is None and x["uid"]:
-        trovato = next((c for c in archivio.clienti if c.rifNote == x["uid"]), None)
-    if trovato is None and nome:
-        trovato = next((c for c in archivio.clienti if _normale(c.nominativo) == nome
-                        or _normale(f"{c.cognome} {c.nome}") == nome), None)
-    if trovato is None and len(tel) >= 6:
-        trovato = next((c for c in archivio.clienti if _cifre(c.telefono) == tel), None)
+    trovato = trova_cliente_da_coppia(archivio, x)
     if trovato is None:
         return archivio.salva_cliente(Cliente(nome=x["nome"] or "Cliente", telefono=x["telefono"], email=x["email"],
                                               indirizzo=x["indirizzo"], rifNote=x["uid"]))
@@ -104,6 +94,35 @@ def cliente_da_coppia(archivio, x):
     if not trovato.indirizzo_completo and x["indirizzo"]:
         trovato.indirizzo, cambiato = x["indirizzo"], True
     return archivio.salva_cliente(trovato) if cambiato else trovato.id
+
+
+def trova_cliente_da_coppia(archivio, x):
+    """Il cliente se c'è già (stesse regole di cliente_da_coppia), senza crearlo."""
+    x = {k: x.get(k, "") for k in _CAMPI}
+    nome, tel = _normale(x["nome"]), _cifre(x["telefono"])
+    trovato = None
+    if x["rif"]:
+        trovato = next((c for c in archivio.clienti if c.uid == x["rif"]), None)
+    if trovato is None and x["uid"]:
+        trovato = next((c for c in archivio.clienti if c.rifNote == x["uid"]), None)
+    if trovato is None and nome:
+        trovato = next((c for c in archivio.clienti if _normale(c.nominativo) == nome
+                        or _normale(f"{c.cognome} {c.nome}") == nome), None)
+    if trovato is None and len(tel) >= 6:
+        trovato = next((c for c in archivio.clienti if _cifre(c.telefono) == tel), None)
+    return trovato
+
+
+def rubrica(archivio):
+    """La rubrica di tk-clienti per il giro nello spazio Google: i clienti vanno in tk-note come cartelle, le
+    cartelle dei clienti di tk-note diventano clienti qui (quelli cancellati qui non tornano)."""
+    def mia():
+        return [json.loads(cliente_coppia(c)) for c in archivio.clienti if c.uid]
+
+    def arriva(x, nuovo):
+        if nuovo or trova_cliente_da_coppia(archivio, x) is not None:
+            cliente_da_coppia(archivio, x)
+    return mia, arriva
 
 
 # ───────────────────────── verso tk-note ─────────────────────────
@@ -261,7 +280,8 @@ def arrivo_da_nuvola(archivio, memoria, m):
 
 def giro_nuvola(ctx, drive):
     """Dopo la sincronizzazione dei dati: presenza e messaggi da tk-note. Quanti messaggi sono arrivati."""
-    return coppia_nuvola(ctx, drive).giro(lambda m: arrivo_da_nuvola(ctx.archivio, ctx.impostazioni, m))
+    return coppia_nuvola(ctx, drive).giro(lambda m: arrivo_da_nuvola(ctx.archivio, ctx.impostazioni, m),
+                                          rubrica(ctx.archivio))
 
 
 def arrivo(memoria):
@@ -323,7 +343,7 @@ def card_in_coppia(ctx):
     drive = imp.drive
     k, v = card()
     v.addLayout(titolo_card("In coppia con tk-note", "scambia"))
-    v.addWidget(descrizione("Il PDF del preventivo va nella cartella del cliente in tk-note e diventa un conto da incassare."))
+    v.addWidget(descrizione("Il PDF del preventivo va nella cartella del cliente in tk-note e diventa un conto da incassare. I clienti creati in una compaiono da soli anche nell'altra, con Google Drive collegato alla stessa email."))
     qui = tk_coppia.installato(TK_NOTE)
     altrove = nuvola.presenze(imp) if drive else []
     accoppiate = bool(qui or altrove)
