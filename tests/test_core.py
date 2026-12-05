@@ -366,6 +366,18 @@ def coppia_con_tk_note():
     a.ricarica()
     uguale(a.cliente(id_l).email, "l@esempio.it")
     uguale(coppia.leggi_cliente_coppia("rotto")["nome"], "")
+    # legame con la cartella di tk-note: tiene anche se cambiano nome e telefono
+    id_c = coppia.cliente_da_coppia(a, coppia.leggi_cliente_coppia(json.dumps({"uid": "cart9", "nome": "Gino Verdi"})))
+    a.ricarica()
+    c = a.cliente(id_c)
+    uguale(c.rifNote, "cart9", "legame ricordato")
+    uguale(json.loads(coppia.cliente_coppia(c))["rif"], "cart9", "il legame viaggia")
+    c.nome, c.cognome, c.telefono = "Luigi", "Verdi Impianti", "081 1"
+    a.salva_cliente(c)
+    uguale(coppia.cliente_da_coppia(a, coppia.leggi_cliente_coppia(json.dumps({"uid": "cart9", "nome": "Gino Verdi"}))),
+           id_c, "per legame")
+    uguale(coppia.cliente_da_coppia(a, coppia.leggi_cliente_coppia(json.dumps({"rif": c.uid, "nome": "Altro"}))),
+           id_c, "per uid")
     # trasporto: la casella, l'allegato copiato, il programma che non c'è
     vecchio = dict(os.environ)
     os.environ["TK_COPPIA"] = os.path.join(CARTELLA, "coppia")

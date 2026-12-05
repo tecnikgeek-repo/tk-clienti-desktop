@@ -626,12 +626,24 @@ class MainWindow(QMainWindow):
         except (TypeError, ValueError):
             return 0
 
-    def _stato_drive(self):
-        self._stato_sync()
+    def aggiorna_impostazioni(self):
         p = self.radici["impostazioni"]
         p.sporca = True
         if self._pagina_attuale() is p:
             p.aggiorna()
+
+    def _stato_drive(self):
+        self._stato_sync()
+        v = self.impostazioni.value("coppia_nuovo", False)
+        if v is True or str(v).lower() == "true":
+            # arrivato qualcosa da tk-note su un altro dispositivo: avviso con «Apri» e riquadro in Panoramica
+            self.impostazioni.setValue("coppia_nuovo", False)
+            a = coppia.arrivo(self.impostazioni)
+            if a:
+                self.avvisa(a["testo"], ("Apri", lambda: coppia.apri_arrivo(self)))
+            self.aggiorna_tutto()
+        else:
+            self.aggiorna_impostazioni()
 
     # ── Google Drive ──
     def _lavoro_sync(self):
@@ -642,7 +654,10 @@ class MainWindow(QMainWindow):
         prima = self.impostazioni.agg_intestazione
         s = SincroClienti(self.archivio, self.impostazioni, drive, self.impostazioni.dispositivo, temp)
         s.esegui()
-        info = {"drive_ultima": int(time.time() * 1000), "drive_altri": s.altri,
+        info = {}
+        if coppia.giro_nuvola(self, drive):  # presenza e messaggi da tk-note
+            info["coppia_nuovo"] = True
+        info |= {"drive_ultima": int(time.time() * 1000), "drive_altri": s.altri,
                 "drive_ultimo_altri": int(s.ultimo_altri.timestamp() * 1000) if s.ultimo_altri else 0}
         if self.impostazioni.agg_intestazione != prima:
             info["intestazione_arrivata"] = True
@@ -729,6 +744,8 @@ class MainWindow(QMainWindow):
                 os.makedirs(temp, exist_ok=True)
                 SincroClienti(self.archivio, self.impostazioni, Drive(self.accesso), self.impostazioni.dispositivo,
                               temp).svuota()
+            c = coppia.coppia_nuvola(self)
+            c.svuota() if cancella else c.togli_presenza()
             self.accesso.scollega()
 
         def fatto(_):

@@ -1,0 +1,23 @@
+{
+  "presenza": {
+    "app": "tk-clienti",
+    "formato": 1,
+    "dispositivo": "tel",
+    "nome": "Samsung SM-A536B",
+    "piattaforma": "android",
+    "versione": "3.5.0",
+    "quando": 1796461200000
+  },
+  "messaggio": {
+    "cosa": "conto",
+    "cliente": "{\"uid\":\"c0ffee\",\"rif\":\"\",\"nome\":\"Mario Rossi\",\"telefono\":\"333 1234567\",\"email\":\"\",\"indirizzo\":\"\"}",
+    "titolo": "Preventivo 2026-001",
+    "importo": "163480",
+    "formato": "1",
+    "id": "9c37d965dace72c4abfec7ea72abbdb8",
+    "da": "tk-clienti",
+    "a": "tk-note",
+    "creato": "1796461200000",
+    "dispositivo": "Samsung SM-A536B"
+  }
+}

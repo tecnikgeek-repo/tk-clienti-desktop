@@ -29,9 +29,10 @@ class Cliente:
     CAMPI_TESTO = ("nome", "cognome", "telefono", "email", "piva", "codiceFiscale", "codiceSdi", "pec", "indirizzo",
                    "cap", "citta", "provincia", "note", "tag")
 
-    def __init__(self, id=0, commissionePerc=-1.0, createdAt=None, updatedAt=None, uid="", **testi):
+    def __init__(self, id=0, commissionePerc=-1.0, createdAt=None, updatedAt=None, uid="", rifNote="", **testi):
         self.id = id
         self.uid = uid  # codice unico, uguale su tutti i dispositivi (sincronizzazione)
+        self.rifNote = rifNote  # uid della cartella del cliente in tk-note (legame della coppia)
         for k in self.CAMPI_TESTO:
             setattr(self, k, testi.get(k, ""))
         # commissione % propria del cliente; -1 = usa la percentuale predefinita delle Impostazioni
@@ -50,13 +51,15 @@ class Cliente:
 
     @classmethod
     def da_riga(cls, r):
-        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), commissionePerc=_d(r.get("commissionePerc"), -1),
+        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), rifNote=_s(r.get("rifNote")),
+                   commissionePerc=_d(r.get("commissionePerc"), -1),
                    createdAt=_i(r.get("createdAt"), adesso()), updatedAt=_i(r.get("updatedAt"), adesso()),
                    **{k: _s(r.get(k)) for k in cls.CAMPI_TESTO})
 
     def per_db(self, con_id=True):
         m = {"id": self.id} if con_id else {}
         m["uid"] = self.uid
+        m["rifNote"] = self.rifNote
         for k in self.CAMPI_TESTO:
             m[k] = getattr(self, k)
         m["commissionePerc"] = float(self.commissionePerc)

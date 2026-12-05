@@ -65,6 +65,10 @@ class PaginaHome(Pagina):
 
     def riempi(self):
         a, imp = self.ctx.archivio, self.ctx.impostazioni
+        from tkclienti.coppia import riquadro_arrivo
+        arrivo = riquadro_arrivo(self.ctx)  # arrivato da tk-note su un altro dispositivo
+        if arrivo is not None:
+            self.corpo.addWidget(arrivo)
         nascoste = imp.cifre_nascoste
         self.b_cifre.setText("Mostra le cifre" if nascoste else "Nascondi le cifre")
         self.b_cifre.setIcon(ic("occhio" if nascoste else "occhio-chiuso", NAVY, 18))
@@ -306,11 +310,15 @@ class PaginaCliente(Pagina):
             l = QLabel("Nessun contatto registrato")
             l.setObjectName("piccolo")
             v.addWidget(l)
-        for icona, testo, link in (("telefono", c.telefono, "tel:" + c.telefono.replace(" ", "")),
+        from tkclienti.coppia import contatta
+        for icona, testo, link in (("telefono", c.telefono, ""),
                                    ("posta", c.email, "mailto:" + c.email),
                                    ("spunta", f"PEC {c.pec}" if c.pec.strip() else "", "mailto:" + c.pec)):
             if testo.strip():
-                b = pulsante("  " + testo, lambda _=False, u=link: apri_url(u), icona, "", ACCENTO)
+                azione = (lambda _=False: contatta(self.ctx, c.telefono)) if icona == "telefono" else                     (lambda _=False, u=link: apri_url(u))
+                b = pulsante("  " + testo, azione, icona, "", ACCENTO)
+                if icona == "telefono":
+                    b.setToolTip("Chiama, WhatsApp o SMS")
                 b.setStyleSheet("QPushButton { background:transparent; border:0; text-align:left; padding:0 2px;"
                                 " font-size:14px; } QPushButton:hover { color:#1d4ed8; text-decoration:underline; }")
                 v.addWidget(b)

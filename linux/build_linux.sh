@@ -36,6 +36,10 @@ if [ "${SKIP_CORE_TEST:-0}" != "1" ]; then
     python tests/test_sincro.py > "dist/test-sincro-linux-$ARCH.txt" 2>&1 || {
         tail -n 60 "dist/test-sincro-linux-$ARCH.txt"; echo "TEST DELLA SINCRONIZZAZIONE FALLITI"; exit 1; }
     tail -n 2 "dist/test-sincro-linux-$ARCH.txt"
+    echo "== test della coppia con tk-note attraverso Google (spazio finto, campioni del telefono)"
+    python tests/test_coppia_nuvola.py > "dist/test-coppia-linux-$ARCH.txt" 2>&1 || {
+        tail -n 60 "dist/test-coppia-linux-$ARCH.txt"; echo "TEST DELLA COPPIA FALLITI"; exit 1; }
+    tail -n 2 "dist/test-coppia-linux-$ARCH.txt"
 fi
 
 echo "== libxcb-cursor (serve a Qt sotto X11; su Wayland no): presa dal pacchetto Ubuntu, non installata"

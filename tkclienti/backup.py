@@ -23,6 +23,7 @@ class Contenuto:
 def _senza_uid(m):
     """I file clienti.json e preventivi.json restano nel formato di sempre: l'uid serve solo a Google Drive."""
     m.pop("uid", None)
+    m.pop("rifNote", None)
     return m
 
 

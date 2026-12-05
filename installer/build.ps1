@@ -99,6 +99,9 @@ Write-Host "   test del motore OK"
 $out = & "$py\python.exe" "$stage\tests\test_sincro.py" 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0) { throw "Test della sincronizzazione falliti:`n$out" }
 Write-Host "   test della sincronizzazione con Google Drive OK"
+$out = & "$py\python.exe" "$stage\tests\test_coppia_nuvola.py" 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) { throw "Test della coppia attraverso Google falliti:`n$out" }
+Write-Host "   test della coppia con tk-note attraverso Google OK"
 $ErrorActionPreference = 'Stop'
 Remove-Item "$stage\tests" -Recurse -Force
 Remove-Item "$py\python.exe"
@@ -122,7 +125,7 @@ $updateZip = Join-Path $dist "tk-clienti-$version-windows.zip"
 & "$pyHome\python.exe" -c $zipCode $stage $updateZip
 if ($LASTEXITCODE -ne 0) { throw 'ZIP aggiornamento fallito' }
 # controllo dello ZIP: licenze e librerie comuni (software libero) dentro il pacchetto
-$checkCode = "import sys,zipfile`nn=set(zipfile.ZipFile(sys.argv[1]).namelist())`nneed=['licenze/COPYING-AGPL-3.0.txt','licenze/COMPONENTI.txt','tkclienti/tk_licenza.pyc','tkclienti/sincro.pyc','tkclienti/_oauth.pyc','tkclienti/vault.pyc','tkclienti/tk_licenza_qt.pyc','tkclienti/tk_aggiornamento.pyc','tkclienti/sincronia.pyc','tkclienti/tk_coppia.pyc','assets/font/Roboto-Regular.ttf','assets/font/Roboto-Bold.ttf','run.py']`nmiss=[x for x in need if x not in n]`nprint('mancano: '+', '.join(miss)) if miss else None`nsys.exit(1 if miss else 0)"
+$checkCode = "import sys,zipfile`nn=set(zipfile.ZipFile(sys.argv[1]).namelist())`nneed=['licenze/COPYING-AGPL-3.0.txt','licenze/COMPONENTI.txt','tkclienti/tk_licenza.pyc','tkclienti/sincro.pyc','tkclienti/_oauth.pyc','tkclienti/vault.pyc','tkclienti/tk_licenza_qt.pyc','tkclienti/tk_aggiornamento.pyc','tkclienti/sincronia.pyc','tkclienti/tk_coppia.pyc','tkclienti/tk_coppia_nuvola.pyc','assets/font/Roboto-Regular.ttf','assets/font/Roboto-Bold.ttf','run.py']`nmiss=[x for x in need if x not in n]`nprint('mancano: '+', '.join(miss)) if miss else None`nsys.exit(1 if miss else 0)"
 & "$pyHome\python.exe" -c $checkCode $updateZip
 if ($LASTEXITCODE -ne 0) { throw 'Nello ZIP mancano dei file (licenze o librerie)' }
 

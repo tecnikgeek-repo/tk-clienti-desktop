@@ -23,6 +23,8 @@ echo "== test del motore (file uguali all'app per telefono, due dispositivi, cop
 QT_QPA_PLATFORM=offscreen python tests/test_core.py
 echo "== test della sincronizzazione con Google Drive"
 python tests/test_sincro.py
+echo "== test della coppia con tk-note attraverso Google"
+python tests/test_coppia_nuvola.py
 
 echo "== icona"
 python tools_make_icon.py --iconset

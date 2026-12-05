@@ -317,6 +317,8 @@ class PaginaImpostazioni(Pagina):
         self.box_listino.addWidget(self._card_listino())
         dx = self.box_dati
         dx.addWidget(self._card_drive())
+        from tkclienti.coppia import card_in_coppia
+        dx.addWidget(card_in_coppia(self.ctx))
         dx.addWidget(self._card_dati(CLIENTI, "Clienti", "Si sincronizzano da soli con Google Drive. Qui importi un file "
                                                          "di clienti o ne esporti una copia." if drive else
                                      "File con la tua anagrafica clienti e l'intestazione dei PDF. "
