@@ -404,6 +404,10 @@ class PaginaModuloPreventivo(Pagina):
             self.testa_p.clienteId = cliente_id
         self.b_salva = pulsante("Salva preventivo", self._salva, "spunta", "accento", "#ffffff")
         self.azioni.addWidget(self.b_salva)
+        # il prossimo numero già scritto: si può cambiare (es. per continuare la numerazione di prima)
+        self.numero = Campo("Numero", self.testa_p.numero if not self.nuovo else a.genera_numero(),
+                            suggerimento="Es. 2026-001")
+        self.numero.cambiato.connect(lambda _: self.numero.errore(""))
         self.iva = Campo("IVA %", per_campo(self.testa_p.ivaPercentuale) if not self.nuovo else "22", numeri=True)
         self.sconto = Campo("Sconto %", per_campo(self.testa_p.scontoGlobale) if not self.nuovo else "0", numeri=True)
         self.note = Campo("Note", self.testa_p.note, righe=3, suggerimento="Condizioni di pagamento, tempi di "
@@ -422,6 +426,10 @@ class PaginaModuloPreventivo(Pagina):
         v.addLayout(self.h_cliente)
         self.k_cliente.clic.connect(self._scegli_cliente)
         c1.addWidget(self.k_cliente)
+        k, v = card()
+        v.addLayout(titolo_card("Numero del preventivo", "numero"))
+        v.addWidget(self.numero)
+        c1.addWidget(k)
         self.k_data, v = card(cliccabile=True)
         self.h_data = QHBoxLayout()
         v.addLayout(self.h_data)
@@ -585,10 +593,18 @@ class PaginaModuloPreventivo(Pagina):
         c = self.cliente
         if c is None or not self.righe:
             return
+        p = self.testa_p
+        numero = self.numero.testo().strip()
+        if numero and any(x.id != p.id and x.numero.strip().lower() == numero.lower()
+                          for x in self.ctx.archivio.preventivi):
+            self.numero.errore("C'è già un preventivo con questo numero")
+            avviso(self.ctx.finestra, f"C'è già il preventivo N° {numero}: scegli un altro numero.", tipo="avviso")
+            return
+        # vuoto = il prossimo numero, come prima
+        p.numero = numero if numero or p.id == 0 else self.ctx.archivio.genera_numero()
         for e in self.editor:
             e.leggi()
         imp, iva, tot = self._calcolo()
-        p = self.testa_p
         p.clienteId = c.id
         p.ivaPercentuale = leggi_numero(self.iva.testo())
         p.scontoGlobale = leggi_numero(self.sconto.testo())
