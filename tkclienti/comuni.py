@@ -213,7 +213,12 @@ def scegli_data(parent, ms_iniziale):
         esito["v"] = cal.selectedDate()
         d.accept()
     cal.activated.connect(lambda _: ok())
-    d.pulsanti([("Annulla", "ghost", d.reject), ("Scegli", "accento", ok)])
+
+    def oggi():  # torna al giorno di oggi da qualsiasi mese
+        o = QDate.currentDate()
+        cal.setSelectedDate(o)
+        cal.setCurrentPage(o.year(), o.month())
+    d.pulsanti([("Oggi", "ghost", oggi), ("Annulla", "ghost", d.reject), ("Scegli", "accento", ok)])
     d.exec()
     return esito["v"]
 
