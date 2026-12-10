@@ -3,7 +3,7 @@ Gli stessi dati dell'app per telefono, negli stessi file collegati su Dropbox o 
 # Copyright (C) 2026 Pietro De Filippis (TecnikGeek) — AGPL-3.0-or-later, vedi COPYING
 APP_NAME = "tk-clienti"
 APP_TITLE = "tk-clienti"
-VERSION = "1.4.7"
+VERSION = "1.4.8"
 AUTHOR = "TecnikGeek"
 AUTHOR_URL = "https://pietrodefilippis.it"
 TERMS_URL = "https://pietrodefilippis.it/termini-e-condizioni/#software"

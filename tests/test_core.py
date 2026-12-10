@@ -413,6 +413,33 @@ def coppia_con_tk_note():
         os.environ.update(vecchio)
 
 
+@prova
+def piu_listini():
+    """Listini in più: ognuno tiene i suoi articoli; il principale non li tocca; si toglie un listino solo."""
+    from tkclienti.modelli import ORIGINE_MANUALE, Articolo, nome_altro_listino
+    from tkclienti.listino import leggi_listino
+    from tkclienti.modelli import ORIGINE_LISTINO
+    _, [(a, imp, s), _due] = due_dispositivi()
+    a.scrivi_listino(leggi_listino(b"codice;descrizione;prezzo_listino\nP1;Principale;10\nX9;Comune;1\n",
+                                   "p.csv", a.articoli_per_codice()).articoli)
+    a.salva_articolo(Articolo(codice="M1", descrizione="A mano", prezzoListino=4, origine=ORIGINE_MANUALE))
+    s.importa_altro_listino(b"codice;descrizione;prezzo_listino\nA1;Pompa;12\nX9;Comune nuovo;2\nM1;X;9\n",
+                            "file.csv", "Moa gennaio")
+    s.importa_altro_listino(b"codice;descrizione;prezzo_listino\nB1;Tubo;3\n", "file.csv", "Fornitore B")
+    per = a.articoli_per_codice()
+    uguale(sorted(per), ["A1", "B1", "M1", "P1", "X9"])
+    uguale((per["X9"].prezzoListino, per["M1"].prezzoListino), (2.0, 4.0))
+    uguale([(nome_altro_listino(o), n) for o, n in a.altri_listini()], [("Fornitore B", 1), ("Moa gennaio", 2)])
+    # rileggere Moa senza A1 toglie solo A1; il principale riletto non riprende X9
+    s.importa_altro_listino(b"codice;prezzo_listino\nX9;2\n", "file.csv", "Moa gennaio")
+    s._importa_listino(b"codice;prezzo_listino\nP1;10\nX9;1\n", "p.csv", ORIGINE_LISTINO)
+    per = a.articoli_per_codice()
+    uguale(sorted(per), ["B1", "M1", "P1", "X9"])
+    uguale(per["X9"].prezzoListino, 2.0)
+    uguale(a.togli_altro_listino(a.altri_listini()[0][0]), 1)
+    uguale(sorted(a.articoli_per_codice()), ["M1", "P1", "X9"])
+
+
 if __name__ == "__main__":
     shutil.rmtree(CARTELLA, ignore_errors=True)
     print(f"\n{len(FATTI)} prove riuscite, {len(ERRORI)} fallite")

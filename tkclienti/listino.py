@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 from tkclienti.formati import adesso, leggi_numero
 from tkclienti.json_android import double_java
-from tkclienti.modelli import ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo
+from tkclienti.modelli import ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo, da_altro_listino
 
 
 class LetturaListino:
@@ -19,13 +19,14 @@ class LetturaListino:
         self.errori = errori
 
 
-def leggi_listino(dati, nome_file, esistenti):
-    """Legge il file in base all'estensione. esistenti = articoli attuali per codice."""
+def leggi_listino(dati, nome_file, esistenti, origine=ORIGINE_LISTINO):
+    """Legge il file in base all'estensione. esistenti = articoli attuali per codice; origine = di quale listino
+    sono gli articoli (il principale o uno in più)."""
     nome = nome_file.lower()
     if nome.endswith(".xlsx"):
-        return leggi_xlsx(dati, esistenti)
+        return leggi_xlsx(dati, esistenti, origine)
     if nome.endswith(".csv"):
-        return leggi_csv(dati, esistenti)
+        return leggi_csv(dati, esistenti, origine)
     return LetturaListino([], set(), 0, ["Estensione non riconosciuta (serve .xlsx o .csv)"])
 
 
@@ -57,12 +58,18 @@ def _intero(s):
         return None
 
 
-def _componi(codice, e, descrizione, listino, rivenditore, ean, pagina, giacenza):
+def _salta(e, origine):
+    """Articolo che questo listino non tocca: quello aggiunto a mano, e per il listino principale quello di un listino
+    in più (l'ultimo listino importato vince)."""
+    return e is not None and (e.origine == ORIGINE_MANUALE or (origine == ORIGINE_LISTINO and da_altro_listino(e.origine)))
+
+
+def _componi(codice, e, descrizione, listino, rivenditore, ean, pagina, giacenza, origine=ORIGINE_LISTINO):
     return Articolo(
         id=e.id if e else 0, codice=codice, descrizione=descrizione, prezzoListino=listino,
         prezzoRivenditore=rivenditore, ean13=ean, pagina=pagina, giacenza=giacenza,
         unitaMisura=e.unitaMisura if e else "PZ", categoria=e.categoria if e else "", note=e.note if e else "",
-        origine=ORIGINE_LISTINO, createdAt=e.createdAt if e else adesso(), updatedAt=adesso())
+        origine=origine, createdAt=e.createdAt if e else adesso(), updatedAt=adesso())
 
 
 # ───────────────────────── Excel ─────────────────────────
@@ -88,7 +95,7 @@ def _testi(el, nome="t"):
     return "".join((x.text or "") for x in el.iter() if _locale(x.tag) == nome)
 
 
-def leggi_xlsx(dati, esistenti):
+def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
     try:
         z = zipfile.ZipFile(io.BytesIO(dati))
         nomi = set(z.namelist())
@@ -166,8 +173,8 @@ def leggi_xlsx(dati, esistenti):
             continue
         visti.add(codice)
         e = esistenti.get(codice)
-        if e is not None and e.origine == ORIGINE_MANUALE:
-            continue  # aggiunto a mano: resta il suo
+        if _salta(e, origine):
+            continue  # aggiunto a mano (o di un altro listino): resta il suo
         listino = _numero(cella(r, i_listino), e.prezzoListino if e else 0.0) if i_listino >= 0 else \
             (e.prezzoListino if e else 0.0)
         per_codice[codice] = _componi(
@@ -177,7 +184,8 @@ def leggi_xlsx(dati, esistenti):
             _numero(cella(r, i_riv), listino) if i_riv >= 0 else listino,
             cella(r, i_ean).strip() if i_ean >= 0 else (e.ean13 if e else ""),
             _intero(cella(r, i_pag)) if i_pag >= 0 else (e.pagina if e else None),
-            _numero(cella(r, i_gia), e.giacenza if e else 0.0) if i_gia >= 0 else (e.giacenza if e else 0.0))
+            _numero(cella(r, i_gia), e.giacenza if e else 0.0) if i_gia >= 0 else (e.giacenza if e else 0.0),
+            origine)
     return LetturaListino(list(per_codice.values()), visti, len(righe) - 1, [])
 
 
@@ -203,7 +211,7 @@ def _campi_csv(riga, sep):
     return out
 
 
-def leggi_csv(dati, esistenti):
+def leggi_csv(dati, esistenti, origine=ORIGINE_LISTINO):
     """Intestazione codice;descrizione;prezzo_listino;prezzo_rivenditore;ean13;pagina;giacenza
     (punto e virgola come Excel italiano, oppure virgola)."""
     testo = dati.decode("utf-8", errors="replace")
@@ -231,7 +239,7 @@ def leggi_csv(dati, esistenti):
             continue
         visti.add(codice)
         e = esistenti.get(codice)
-        if e is not None and e.origine == ORIGINE_MANUALE:
+        if _salta(e, origine):
             continue
 
         def oppure(v, altro):
@@ -243,7 +251,7 @@ def leggi_csv(dati, esistenti):
             _numero(cella("prezzo_rivenditore"), e.prezzoRivenditore if e else 0.0),
             oppure(cella("ean13"), e.ean13 if e else ""),
             pagina if pagina is not None else (e.pagina if e else None),
-            _numero(cella("giacenza"), e.giacenza if e else 0.0))
+            _numero(cella("giacenza"), e.giacenza if e else 0.0), origine)
     return LetturaListino(list(per_codice.values()), visti, totali, errori)
 
 

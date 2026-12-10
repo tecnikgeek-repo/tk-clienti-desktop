@@ -7,11 +7,12 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QVBoxLayout, QWi
 
 from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.archivio import LISTINO
-from tkclienti.comuni import (AMBRA, ROSSO, VERDE, VERDE_SCURO, Campo, Pagina, card, casella_ricerca,
+from tkclienti.comuni import (AMBRA, AMBRA_SCURO, ROSSO, VERDE, VERDE_SCURO, Campo, Pagina, card, casella_ricerca,
                               codice_articolo, colonne, griglia_campi, nota_blu, pilla, titolo_card, titolo_sezione)
 from tkclienti.formati import data_ora, euro, leggi_numero, numero, per_campo
 from tkclienti.grafica import GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic, pulsante, scelta
-from tkclienti.modelli import ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo
+from tkclienti.modelli import (ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo, da_altro_listino, da_listino,
+                               nome_altro_listino)
 from tkclienti.util import cartella_documenti_utente
 
 PAGINA = 150
@@ -55,12 +56,13 @@ class PaginaMagazzino(Pagina):
             return
         self.ctx.impostazioni.setValue("cartella_import", os.path.dirname(percorso))
         nome = os.path.basename(percorso)
-        nome = nome if nome.lower().endswith(".xlsx") else "file.csv"
+        lettura = nome if nome.lower().endswith(".xlsx") else "file.csv"
 
         def lavoro():
+            # ogni file importato è un listino a sé (col nome del file): i listini di prima restano
             with open(percorso, "rb") as fh:
                 dati = fh.read()
-            return self.ctx.sincronia.importa_listino_byte(dati, nome)
+            return self.ctx.sincronia.importa_altro_listino(dati, lettura, os.path.splitext(nome)[0])
 
         def fatto(e):
             avviso(self.ctx.finestra, e.messaggio, "Importazione completata" if e.ok else "Importazione con avvisi",
@@ -95,6 +97,8 @@ class PaginaMagazzino(Pagina):
         h.addWidget(p, 1)
         if x.origine == ORIGINE_MANUALE:
             h.addWidget(pilla("a mano", AMBRA))
+        elif da_altro_listino(x.origine):
+            h.addWidget(pilla(nome_altro_listino(x.origine)[:28], AMBRA_SCURO))
         if x.giacenza != 0:
             h.addWidget(pilla(f"{numero(x.giacenza)} {x.unitaMisura}", VERDE if x.giacenza > 0 else ROSSO))
         v.addLayout(h)
@@ -136,7 +140,7 @@ class PaginaArticolo(Pagina):
 
     def _costruisci(self):
         w, (c1, c2) = colonne(1, 1)
-        if not self.nuovo and self.a.origine == ORIGINE_LISTINO:
+        if not self.nuovo and da_listino(self.a.origine):
             c1.addWidget(nota_blu("Articolo del listino: se cambia nel file, la sincronizzazione lo aggiorna."))
         k, v = card()
         v.addLayout(titolo_card("Dati articolo", "magazzino", AMBRA))

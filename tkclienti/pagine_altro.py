@@ -12,7 +12,8 @@ from tkclienti.archivio import CLIENTI, LISTINO, PREVENTIVI
 from tkclienti.comuni import (AMBRA, AMBRA_SCURO, VERDE, VERDE_SCURO, Campo, Pagina, Scelta, card, colonne,
                               griglia_campi, info_riga, titolo_card, titolo_sezione)
 from tkclienti.formati import MESI_BREVI, data_ora, euro, leggi_numero, percentuale
-from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_500, NAVY, NAVY_3, ROSSO, avviso, conferma, mini,
+from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_500, NAVY, NAVY_3, ROSSO, avviso, conferma, descrizione,
+                               etichetta, mini,
                                pulsante)
 from tkclienti.modelli import BASE_IMPONIBILE, BASE_TOTALE, ConfigCommissione, Intestazione, commissione_preventivo
 from tkclienti import tk_coppia_nuvola as nuvola
@@ -529,12 +530,63 @@ class PaginaImpostazioni(Pagina):
             v.addLayout(b)
         else:
             v.addWidget(pulsante("Collega file esistente", self._collega_listino, "collega", "accento", "#ffffff"))
+        self._altri_listini(v)
         if n > 0:
             v.addWidget(pulsante(f"Svuota magazzino ({n} articoli)", self._svuota_magazzino, "cestino", "", ROSSO))
         for w in k.findChildren(QWidget):
             if occupato and hasattr(w, "clicked"):
                 w.setEnabled(False)
         return k
+
+    def _altri_listini(self, v):
+        """Listini in più (per esempio i nuovi dei fornitori): ognuno coi suoi articoli, accanto al principale."""
+        from tkclienti.modelli import nome_altro_listino
+        l = self.ctx.archivio.altri_listini()
+        v.addSpacing(6)
+        v.addWidget(etichetta("ALTRI LISTINI", "titolosezione"))
+        v.addWidget(descrizione("Hai un altro listino (per esempio i prezzi nuovi di un fornitore)? Aggiungilo: i suoi "
+                                "articoli si sommano a quelli che hai già." if not l else
+                                "Per aggiornarne uno, aggiungi di nuovo il file con lo stesso nome."))
+        for origine, n in l:
+            r = QHBoxLayout()
+            r.setSpacing(8)
+            t = QLabel(nome_altro_listino(origine))
+            t.setTextFormat(Qt.TextFormat.PlainText)
+            t.setStyleSheet("font-size:14px; font-weight:700;")
+            r.addWidget(t, 1)
+            r.addWidget(etichetta(f"{n} articoli", "piccolo"))
+            r.addWidget(mini("cestino", "Togli questo listino", lambda _=False, o=origine, x=n: self._togli_listino(o, x),
+                             ROSSO))
+            v.addLayout(r)
+        b = QHBoxLayout()
+        b.addWidget(pulsante("Aggiungi un altro listino", self._aggiungi_listino, "piu", "", AMBRA_SCURO))
+        b.addStretch(1)
+        v.addLayout(b)
+
+    def _aggiungi_listino(self):
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, "Aggiungi un altro listino", self._cartella(),
+                                                  "Listino (*.xlsx *.csv);;Tutti i file (*)")
+        if not percorso:
+            return
+        self._ricorda(percorso)
+        nome = os.path.basename(percorso)
+        lettura = nome if nome.lower().endswith(".xlsx") else "file.csv"
+
+        def lavoro():
+            with open(percorso, "rb") as fh:
+                dati = fh.read()
+            return self.ctx.sincronia.importa_altro_listino(dati, lettura, os.path.splitext(nome)[0])
+        self._prova(lavoro, "Aggiungo il listino")
+
+    def _togli_listino(self, origine, n):
+        from tkclienti.modelli import nome_altro_listino
+        if not conferma(self.ctx.finestra, f"Togliere «{nome_altro_listino(origine)}»?",
+                        f"Vanno via i suoi {n} articoli. Gli altri listini e gli articoli aggiunti a mano restano. "
+                        f"I preventivi già fatti non cambiano.", si="Togli", tipo="cestino"):
+            return
+        tolti = self.ctx.archivio.togli_altro_listino(origine)
+        self.ctx.avvisa(f"Listino tolto ({tolti} articoli)")
+        self.aggiorna()
 
     def _collega_listino(self):
         percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, "Collega il file del listino", self._cartella(),

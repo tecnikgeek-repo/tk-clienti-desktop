@@ -75,6 +75,25 @@ class Cliente:
 
 ORIGINE_MANUALE = "manuale"
 ORIGINE_LISTINO = "listino"
+# listini in più (per esempio quelli nuovi dei fornitori): origine «listino:nome». Ognuno tiene i suoi articoli,
+# rileggerlo aggiorna solo quelli; il listino principale (il file collegato) non li tocca.
+PREFISSO_LISTINO = "listino:"
+
+
+def origine_altro_listino(nome):
+    return PREFISSO_LISTINO + nome
+
+
+def da_altro_listino(origine):
+    return (origine or "").startswith(PREFISSO_LISTINO)
+
+
+def da_listino(origine):
+    return origine == ORIGINE_LISTINO or da_altro_listino(origine)
+
+
+def nome_altro_listino(origine):
+    return origine[len(PREFISSO_LISTINO):] if da_altro_listino(origine) else ""
 
 
 class Articolo:

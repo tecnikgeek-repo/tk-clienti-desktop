@@ -16,6 +16,7 @@ from tkclienti.backup import (leggi_file_clienti, leggi_file_preventivi, seriali
 from tkclienti.formati import adesso
 from tkclienti.impostazioni import ConfigFile
 from tkclienti.listino import hash_articoli, leggi_listino, scrivi_xlsx
+from tkclienti.modelli import ORIGINE_LISTINO, da_altro_listino, origine_altro_listino
 
 RITARDO = 120  # secondi tra la modifica e il salvataggio
 NOMI = {LISTINO: "Listino", CLIENTI: "Clienti", PREVENTIVI: "Preventivi"}
@@ -182,7 +183,8 @@ class Sincronia:
         if not cfg.abilitato and not forza:
             return Esito(False, "Sincronizzazione del listino spenta")
         self._attese.pop(LISTINO, None)
-        articoli = self.archivio.tutti_articoli()
+        # nel file del listino principale non finiscono gli articoli dei listini in più (hanno il loro file)
+        articoli = [a for a in self.archivio.tutti_articoli() if not da_altro_listino(a.origine)]
         if not articoli:
             return Esito(False, "Nessun articolo da scrivere")
         if not cfg.nome.lower().endswith(".xlsx"):
@@ -221,15 +223,15 @@ class Sincronia:
             return esito
         return self._in_fila(LISTINO, lavoro)
 
-    def _importa_listino(self, dati, nome):
-        lettura = leggi_listino(dati, nome, self.archivio.articoli_per_codice())
+    def _importa_listino(self, dati, nome, origine=ORIGINE_LISTINO):
+        lettura = leggi_listino(dati, nome, self.archivio.articoli_per_codice(), origine)
         if not lettura.articoli and lettura.errori and not lettura.codici_visti:
             return Esito(False, lettura.errori[0])
         scritti = self.archivio.scrivi_listino(lettura.articoli)
         # tolti solo gli articoli del listino spariti dal file; quelli aggiunti a mano restano
         tolti = 0
         if lettura.codici_visti and not lettura.errori:
-            tolti = self.archivio.togli_listino_assenti(lettura.codici_visti)
+            tolti = self.archivio.togli_listino_assenti(lettura.codici_visti, origine)
         if lettura.errori:
             return Esito(False, f"Aggiornato con avvisi: {len(lettura.errori)} righe ignorate ({lettura.errori[0]})",
                          {"articoli": scritti, "righe": lettura.totali})
@@ -240,6 +242,12 @@ class Sincronia:
     def importa_listino_byte(self, dati, nome):
         """Listino scelto al volo (senza collegarlo): aggiorna o aggiunge gli articoli."""
         return self._in_fila(LISTINO, lambda: self._importa_listino(dati, nome))
+
+    def importa_altro_listino(self, dati, nome_file, nome=None):
+        """Un listino in più (per esempio quello nuovo di un fornitore): resta accanto agli altri col nome del file;
+        reimportare un file con lo stesso nome aggiorna solo i suoi articoli."""
+        nome = (nome or os.path.splitext(nome_file)[0]).strip() or "Listino"
+        return self._in_fila(LISTINO, lambda: self._importa_listino(dati, nome_file, origine_altro_listino(nome)))
 
     def collega_listino(self, percorso):
         self.impostazioni.salva_file(LISTINO, ConfigFile(percorso, os.path.basename(percorso), True))

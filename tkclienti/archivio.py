@@ -6,7 +6,7 @@ import threading
 from datetime import datetime
 
 from tkclienti.formati import adesso, nuovo_uid
-from tkclienti.modelli import (ORIGINE_LISTINO, Articolo, Cliente, Movimento, Preventivo, RigaPreventivo)
+from tkclienti.modelli import (ORIGINE_LISTINO, PREFISSO_LISTINO, Articolo, Cliente, Movimento, Preventivo, RigaPreventivo)
 
 NOME_DATABASE = "tk_clienti.db"
 VERSIONE_DATABASE = 5
@@ -339,12 +339,24 @@ class Archivio:
         self.ricarica()
         return len(articoli)
 
-    def togli_listino_assenti(self, codici_presenti):
-        """Toglie gli articoli del listino che non sono più nel file (quelli «manuali» restano)."""
+    def togli_listino_assenti(self, codici_presenti, origine=ORIGINE_LISTINO):
+        """Toglie gli articoli del listino che non sono più nel file (quelli «manuali» e degli altri listini restano)."""
         if not codici_presenti:
             return 0
-        righe = [r for r in self._query("SELECT id, codice FROM articoli WHERE origine = ?", (ORIGINE_LISTINO,))
-                 if r["codice"] not in codici_presenti]
+        return self._togli([r for r in self._query("SELECT id, codice FROM articoli WHERE origine = ?", (origine,))
+                            if r["codice"] not in codici_presenti])
+
+    def altri_listini(self):
+        """I listini in più col numero dei loro articoli: [(origine, n)] in ordine di nome."""
+        return [(r["origine"], r["n"]) for r in self._query(
+            "SELECT origine, COUNT(*) AS n FROM articoli WHERE origine LIKE ? GROUP BY origine ORDER BY origine",
+            (PREFISSO_LISTINO + "%",))]
+
+    def togli_altro_listino(self, origine):
+        """Toglie un listino in più con tutti i suoi articoli."""
+        return self._togli(self._query("SELECT id, codice FROM articoli WHERE origine = ?", (origine,)))
+
+    def _togli(self, righe):
         via = [r["id"] for r in righe]
         ora = adesso()
 
