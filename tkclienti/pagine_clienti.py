@@ -9,8 +9,7 @@ from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.comuni import (AMBRA, VERDE, Campo, Pagina, apri_url, avatar, card, casella_ricerca, colonne,
                               griglia_campi, info_riga, pilla, pilla_stato, titolo_card, titolo_sezione)
 from tkclienti.formati import MESI, data, euro, euro_tondo, leggi_numero, per_campo, percentuale
-from tkclienti.grafica import (GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic, mini,
-                               pulsante)
+from tkclienti.grafica import GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic, pulsante
 from tkclienti.modelli import Cliente
 
 
@@ -128,9 +127,7 @@ class PaginaHome(Pagina):
 
         rapide = QHBoxLayout()
         rapide.setSpacing(12)
-        from tkclienti.grafica import ROSSO
-        for testo, icona, colore, f in (("Accettazione", "spunta", ROSSO, lambda: self.ctx.accettazione()),
-                                        ("Nuovo cliente", "persona+", ACCENTO, lambda: self.ctx.modifica_cliente()),
+        for testo, icona, colore, f in (("Nuovo cliente", "persona+", ACCENTO, lambda: self.ctx.modifica_cliente()),
                                         ("Nuovo preventivo", "preventivo+", VERDE, lambda: self.ctx.nuovo_preventivo()),
                                         ("Nuovo articolo", "articolo+", AMBRA, lambda: self.ctx.apri_articolo(0))):
             b = pulsante("  " + testo, f, icona, "", "#ffffff")
@@ -258,12 +255,10 @@ class PaginaCliente(Pagina):
         super().__init__(ctx, "Cliente", indietro=True)
         self.cid = cid
         from tkclienti import coppia
-        self.azioni.addWidget(pulsante("Accettazione", lambda: ctx.accettazione(self._c()), "spunta", "",
-                                       tip="Dati di oggi, lavori richiesti e PDF da far firmare"))
-        self.azioni.addWidget(pulsante("tk-note", lambda: coppia.apri_in_tk_note(ctx, self._c()), "cartella", "",
-                                       tip="Apre la cartella del cliente in tk-note"))
+        self.azioni.addWidget(pulsante("Cartella in tk-note", lambda: coppia.apri_in_tk_note(ctx, self._c()),
+                                       "cartella", ""))
         self.azioni.addWidget(pulsante("Modifica", lambda: ctx.modifica_cliente(self._c()), "modifica", ""))
-        self.azioni.addWidget(mini("cestino", "Elimina il cliente", self._elimina, "#dc2626"))
+        self.azioni.addWidget(pulsante("Elimina", self._elimina, "cestino", "", "#dc2626"))
         self.azioni.addWidget(pulsante("Preventivo", lambda: ctx.nuovo_preventivo(cid), "preventivo+", "accento",
                                        "#ffffff"))
 

@@ -261,16 +261,6 @@ def manda_pdf_a_tk_note(ctx, pdf, c):
            f"PDF di {c.nominativo}", percorso)
 
 
-def manda_accettazione_a_tk_note(ctx, percorso, c):
-    """Il PDF dell'accettazione da solo nella cartella del cliente in tk-note, senza domande (se tk-note c'è: su
-    questo computer o su un altro dispositivo con Google Drive)."""
-    strada = _strada(ctx)
-    if strada is None or not percorso:
-        return
-    _manda(ctx, strada, {"cosa": "documento", "cliente": cliente_coppia(c), "nome": os.path.basename(percorso)},
-           f"Accettazione di {c.nominativo}", percorso)
-
-
 def manda_conto_a_tk_note(ctx, p, c):
     """Il conto da incassare in tk-note con l'importo del preventivo: lì si segnano gli acconti."""
     strada = _strada(ctx)
