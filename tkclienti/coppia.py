@@ -48,13 +48,15 @@ def contatta(ctx, telefono):
 
 # ───────────────────────── il cliente tra le due app ─────────────────────────
 
-_CAMPI = ("uid", "rif", "nome", "telefono", "email", "indirizzo", "campi", "agg")
+_CAMPI = ("uid", "rif", "nome", "telefono", "email", "indirizzo", "campi", "mezzi", "agg")
 
 
 def cliente_coppia(c):
     """uid = il cliente qui, rif = la sua cartella in tk-note (se si conosce già)."""
     return json.dumps({"uid": c.uid, "rif": c.rifNote, "nome": c.nominativo, "telefono": c.telefono, "email": c.email,
-                       "indirizzo": c.indirizzo_completo, "campi": c.campi, "agg": str(c.updatedAt)},
+                       "indirizzo": c.indirizzo_completo,
+                       # «campi» vuoto: le versioni di prima lo leggevano come una vettura sola
+                       "campi": "", "mezzi": c.campi, "agg": str(c.updatedAt)},
                       ensure_ascii=False)
 
 
@@ -81,21 +83,23 @@ def cliente_da_coppia(archivio, x, aggiorna=False):
     telefono, altrimenti uno nuovo. Il legame con la cartella si ricorda. I contatti che mancano si completano,
     quelli già scritti non si toccano; gli altri dati (Targa, Km…) più recenti di quelli di qui, o arrivati con
     un'accettazione (aggiorna), sostituiscono i vecchi. Restituisce l'id."""
-    from tkclienti.campi_cliente import aggiorna_campi, completa_campi, leggi_campi, scrivi_campi
+    from tkclienti.campi_cliente import leggi_mezzi, scrivi_mezzi, unisci_mezzi
     x = {k: x.get(k, "") for k in _CAMPI}
+    if x["mezzi"]:  # le vetture viaggiano in «mezzi» (dalla 1.4.10); prima una sola in «campi»
+        x["campi"] = x["mezzi"]
     trovato = trova_cliente_da_coppia(archivio, x)
     if trovato is None:
         return archivio.salva_cliente(Cliente(uid=_uid_da(archivio, x["uid"]), nome=x["nome"] or "Cliente",
                                               telefono=x["telefono"], email=x["email"], indirizzo=x["indirizzo"],
-                                              rifNote=x["uid"], campi=completa_campi("", x["campi"])))
+                                              rifNote=x["uid"], campi=scrivi_mezzi(leggi_mezzi(x["campi"]))))
     cambiato = False
     try:
         piu_nuovo = aggiorna or int(x["agg"] or 0) > int(trovato.updatedAt or 0)
     except ValueError:
         piu_nuovo = aggiorna
-    campi = aggiorna_campi(trovato.campi, leggi_campi(x["campi"])) if piu_nuovo else completa_campi(trovato.campi,
-                                                                                                    x["campi"])
-    if campi != scrivi_campi(leggi_campi(trovato.campi)):
+    # le vetture: quelle nuove si aggiungono; per le altre i dati più recenti sostituiscono, i vecchi riempiono i vuoti
+    campi = unisci_mezzi(trovato.campi, x["campi"], piu_nuovo)
+    if campi != scrivi_mezzi(leggi_mezzi(trovato.campi)):
         trovato.campi, cambiato = campi, True
     if x["uid"] and trovato.rifNote != x["uid"]:
         trovato.rifNote, cambiato = x["uid"], True

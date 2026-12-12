@@ -6,13 +6,13 @@ import os
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCompleter, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QCompleter, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from tkclienti import ACCENTO
-from tkclienti.campi_cliente import (SETTORI, Campo as Dato, aggiorna_campi, campi_da_mostrare, settore_da,
-                                     titolo_dati)
+from tkclienti.campi_cliente import (SETTORI, Campo as Dato, campi_da_mostrare, leggi_mezzi, nome_mezzo, salva_mezzo,
+                                     scrivi_campi, scrivi_mezzi, settore_da, titolo_dati)
 from tkclienti.comuni import Campo, Pagina, card, colonne, titolo_card
-from tkclienti.grafica import TkDialog, chiedi_testo, etichetta, mini, pulsante, scegli
+from tkclienti.grafica import TkDialog, chiedi_testo, conferma, etichetta, mini, pulsante, scegli
 
 
 def settore_scelto(imp):
@@ -106,7 +106,17 @@ class PaginaAccettazione(Pagina):
             ("email", "Email", False), ("indirizzo", "Via e numero civico", False), ("citta", "Città", False))}
         self.problema = Campo("Cosa ha notato il cliente", righe=3, suggerimento="es. rumore quando frena")
         self.lavori = Campo("Un lavoro per riga", righe=5, suggerimento="es. Tagliando, Controllo freni")
-        self.editor = EditorDati(campi_da_mostrare(cliente.campi if cliente else "", settore_scelto(imp)))
+        self.editor = EditorDati(campi_da_mostrare("", settore_scelto(imp)))
+        # le vetture del cliente (nascoste nella sua scheda): se ne sceglie una, o se ne scrive una nuova
+        self.mezzi = []
+        self.scelta = QComboBox()
+        self.scelta.currentIndexChanged.connect(self._cambia_mezzo)
+        self.b_togli = mini("cestino", "Togli dall'elenco del cliente", self._togli_mezzo, "#dc2626")
+        self.riga_mezzi = QWidget()
+        rm = QHBoxLayout(self.riga_mezzi)
+        rm.setContentsMargins(0, 0, 0, 0)
+        rm.addWidget(self.scelta, 1)
+        rm.addWidget(self.b_togli)
         self.f["nome"].cambiato.connect(lambda _: self.f["nome"].errore(""))
         # il nome cerca fra i clienti che ci sono già: sceglierne uno riempie tutto
         if cliente is None and ctx.archivio.clienti:
@@ -134,7 +144,9 @@ class PaginaAccettazione(Pagina):
         c1.addWidget(k)
         k, v = card()
         v.addLayout(titolo_card(titolo_dati_cliente(imp), "attrezzi", ACCENTO))
+        v.addWidget(self.riga_mezzi)
         v.addWidget(self.editor)
+        self._carica_mezzi(self.cliente)
         c2.addWidget(k)
         k, v = card()
         v.addLayout(titolo_card("Problema riferito dal cliente", "nota", ACCENTO))
@@ -154,7 +166,44 @@ class PaginaAccettazione(Pagina):
         self.cliente = c
         for k in ("nome", "cognome", "telefono", "email", "indirizzo", "citta"):
             self.f[k].e.setText(getattr(c, k))
-        self.editor.ridisegna(campi_da_mostrare(c.campi, settore_scelto(self.ctx.impostazioni)))
+        self._carica_mezzi(c)
+
+    def _carica_mezzi(self, c):
+        self.mezzi = leggi_mezzi(c.campi if c else "")
+        self.scelta.blockSignals(True)
+        self.scelta.clear()
+        for m in self.mezzi:
+            self.scelta.addItem(nome_mezzo(m))
+        self.scelta.addItem("+ Aggiungi")
+        self.scelta.setCurrentIndex(0)
+        self.scelta.blockSignals(False)
+        self.riga_mezzi.setVisible(bool(self.mezzi))
+        self._cambia_mezzo()
+
+    def _indice(self):
+        i = self.scelta.currentIndex()
+        return i if 0 <= i < len(self.mezzi) else None
+
+    def _cambia_mezzo(self, *_):
+        i = self._indice()
+        self.editor.ridisegna(campi_da_mostrare(scrivi_campi(self.mezzi[i]) if i is not None else "",
+                                                settore_scelto(self.ctx.impostazioni)))
+        self.b_togli.setVisible(i is not None)
+
+    def _togli_mezzo(self):
+        i, a = self._indice(), self.ctx.archivio
+        c = a.cliente(self.cliente.id) if self.cliente is not None else None
+        if i is None or c is None:
+            return
+        if not conferma(self.ctx.finestra, f"Togliere {nome_mezzo(self.mezzi[i])}?",
+                        f"Non compare più fra quelli di {c.nominativo}.", si="Togli"):
+            return
+        c = c.copia()
+        del self.mezzi[i]
+        c.campi = scrivi_mezzi(self.mezzi)
+        a.salva_cliente(c)
+        self.cliente = a.cliente(c.id) or c
+        self._carica_mezzi(self.cliente)
 
     def _scelto(self, testo):
         c = next((x for x in self.ctx.archivio.clienti if x.nominativo == testo), None)
@@ -183,7 +232,9 @@ class PaginaAccettazione(Pagina):
         for k in ("telefono", "email", "indirizzo", "citta"):
             if t[k]:
                 setattr(c, k, t[k])
-        c.campi = aggiorna_campi(c.campi, self.editor.dati)
+        # la vettura: quella scelta si aggiorna (i km cambiano), una nuova si aggiunge all'archivio del cliente
+        stesso = self.cliente is not None and c.id == self.cliente.id
+        c.campi = salva_mezzo(c.campi, self._indice() if stesso else None, self.editor.dati)
         cid = a.salva_cliente(c)
         c = a.cliente(cid) or c
         lavori = [r.strip() for r in self.lavori.testo().split("\n") if r.strip()]

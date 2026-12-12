@@ -56,16 +56,23 @@ def prove_coppia(a):
     c = a.cliente(cid)
     ok(c.campi == "Targa: CD456EF\nKm: 80.000", "dalla cartella di tk-note arrivano i dati")
     ok(json.loads(coppia.cliente_coppia(c))["agg"] == str(c.updatedAt), "l'ultima modifica viaggia")
-    coppia.cliente_da_coppia(a, {"uid": "cart1", "campi": "Km: 50.000\nColore: rosso", "agg": "1"})
+    coppia.cliente_da_coppia(a, {"uid": "cart1", "campi": "Targa: CD 456 EF\nKm: 50.000\nColore: rosso", "agg": "1"})
     c = a.cliente(cid)
     ok([f"{x.nome}={x.valore}" for x in campi_compilati(c.campi)] == ["Targa=CD456EF", "Km=80.000", "Colore=rosso"],
        "dati vecchi: riempiono solo i vuoti")
-    coppia.cliente_da_coppia(a, {"uid": "cart1", "campi": "Km: 95.000", "agg": str(c.updatedAt + 1000)})
+    coppia.cliente_da_coppia(a, {"uid": "cart1", "campi": "Targa: CD456EF\nKm: 95.000", "agg": str(c.updatedAt + 1000)})
     c = a.cliente(cid)
     ok(next(x.valore for x in leggi_campi(c.campi) if x.nome == "Km") == "95.000", "dati più recenti: i km arrivano")
     prima = c.updatedAt
-    coppia.cliente_da_coppia(a, {"uid": "cart1", "campi": "Km: 95.000", "agg": str(prima + 5000)})
+    coppia.cliente_da_coppia(a, {"uid": "cart1", "campi": "Targa: CD456EF\nKm: 95.000", "agg": str(prima + 5000)})
     ok(a.cliente(cid).updatedAt == prima, "dati uguali: niente da salvare")
+    # le vetture viaggiano in «mezzi» (campi vuoto per le versioni di prima); una seconda si aggiunge
+    m = json.loads(coppia.cliente_coppia(a.cliente(cid)))
+    ok(m["campi"] == "" and m["mezzi"] == a.cliente(cid).campi, "vetture in «mezzi»")
+    coppia.cliente_da_coppia(a, {"uid": "cart1", "mezzi": "Targa: ZZ999ZZ\nModello: Fiat Panda", "agg": "1"})
+    from tkclienti.campi_cliente import leggi_mezzi, nome_mezzo
+    ok([nome_mezzo(x) for x in leggi_mezzi(a.cliente(cid).campi)] == ["CD456EF · 95.000", "ZZ999ZZ · Fiat Panda"],
+       "seconda vettura aggiunta")
     # l'intestazione dell'attività passa con la rubrica
     class Imp:
         intestazione = Intestazione(ragioneSociale="Officina Bianchi")
@@ -177,15 +184,33 @@ def prove_finestra(q, foto=None):
     anna = [x for x in a.clienti if x.nominativo == "Anna Neri"]
     dati = {x.nome: x.valore for x in leggi_campi(anna[0].campi)}
     ok(len(anna) == 1 and dati.get("Km") == "12.500" and dati.get("Targa") == "ZZ999ZZ", "km aggiornati, un cliente")
-    # il modulo del cliente mostra i dati da compilare
+    # terza accettazione: una vettura nuova si aggiunge all'archivio del cliente
+    w.accettazione(a.cliente(esistente))
+    p = w._pagina_attuale()
+    ok(p.scelta.count() == 2 and p.scelta.itemText(0) == "ZZ999ZZ · 12.500", "la vettura del cliente si sceglie")
+    p.scelta.setCurrentIndex(p.scelta.count() - 1)
+    q.processEvents()
+    next(d for d in p.editor.dati if d.nome == "Targa").valore = "AA111BB"
+    next(d for d in p.editor.dati if d.nome == "Modello").valore = "Opel Meriva"
+    p.editor.ridisegna()
+    if foto:
+        from PySide6.QtTest import QTest
+        QTest.qWait(800)
+        w.grab().save(foto.replace(".png", "-vettura-nuova.png"))
+    _nel_dialogo(lambda d: _premi(d, "Chiudi"))
+    p._salva()
+    from tkclienti.campi_cliente import leggi_mezzi, nome_mezzo
+    ok([nome_mezzo(x) for x in leggi_mezzi(a.cliente(esistente).campi)] == ["ZZ999ZZ · 12.500", "AA111BB · Opel Meriva"],
+       "due vetture nell'archivio del cliente")
+    # il modulo del cliente ha solo i suoi dati: le vetture restano nascoste e non si perdono
     w.modifica_cliente(a.cliente(esistente))
     m = w._pagina_attuale()
-    ok([d.nome for d in m.editor.dati] == ["Targa", "Km", "Modello"], "modulo del cliente con i dati")
+    ok(not hasattr(m, "editor"), "modulo del cliente senza vetture")
     if foto:
         q.processEvents()
         w.grab().save(foto.replace(".png", "-modulo.png"))
     m._salva()
-    ok("Modello" not in a.cliente(esistente).campi, "i dati del settore lasciati vuoti non si salvano")
+    ok(len(leggi_mezzi(a.cliente(esistente).campi)) == 2, "le vetture restano dopo la modifica del cliente")
     if foto:
         w.sezione("home")
         q.processEvents()
