@@ -301,6 +301,7 @@ def legge_il_file_scritto_dal_telefono():
     pc.sync()
     uguale(pc.a.clienti[0].nominativo, "Mario Rossi")
     uguale(pc.a.clienti[0].citta, "Napoli")
+    uguale(pc.a.clienti[0].campi, "Targa: AB123CD\nKm: 125.000", "gli altri dati del cliente arrivano")
     art = pc.a.articolo_per_codice("A1")
     uguale(art.descrizione, "Filtro olio «Bosch»")
     uguale(art.giacenza, 3.0)
@@ -321,7 +322,8 @@ def legge_il_file_scritto_dal_telefono():
 def campione(dove):
     """Scrive il file di un computer: l'app per telefono lo deve leggere uguale (test Dart)."""
     n, a, _ = coppia()
-    id_c = a.a.salva_cliente(Cliente(nome="Luca", cognome="Bianchi", telefono="333 7654321", citta="Salerno"))
+    id_c = a.a.salva_cliente(Cliente(nome="Luca", cognome="Bianchi", telefono="333 7654321", citta="Salerno",
+                                     campi="Targa: CD456EF\nKm: 80.000"))
     a.a.salva_articolo(Articolo(codice="B7", descrizione="Pastiglie «Brembo»", prezzoListino=40, giacenza=4))
     a.a.movimenta_giacenza(a.a.articolo_per_codice("B7"), -1, "SCARICO", "Vendita")
     nuovo_preventivo(a.a, id_c, codice="B7")

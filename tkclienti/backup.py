@@ -24,6 +24,8 @@ def _senza_uid(m):
     """I file clienti.json e preventivi.json restano nel formato di sempre: l'uid serve solo a Google Drive."""
     m.pop("uid", None)
     m.pop("rifNote", None)
+    if not m.get("campi"):
+        m.pop("campi", None)  # gli altri dati del cliente solo se ci sono: il file resta quello di sempre
     return m
 
 

@@ -299,6 +299,8 @@ class PaginaImpostazioni(Pagina):
         self.box_dati = QVBoxLayout()
         self.box_dati.setSpacing(12)
         dx.addLayout(self.box_dati)
+        self.box_settore = QVBoxLayout()
+        dx.addLayout(self.box_settore)
         dx.addWidget(self._card_intestazione())
         self.corpo.addWidget(w)
         self.corpo.addStretch(1)
@@ -316,11 +318,13 @@ class PaginaImpostazioni(Pagina):
         svuota(self.box_su)
         svuota(self.box_listino)
         svuota(self.box_dati)
+        svuota(self.box_settore)
         self.riempi()
         self.sporca = False
 
     def riempi(self):
         drive = self.ctx.impostazioni.drive
+        self.box_settore.addWidget(self._card_settore())
         self.box_listino.addWidget(self._card_listino())
         self.box_su.addWidget(self._card_drive())
         from tkclienti.coppia import card_in_coppia
@@ -452,11 +456,27 @@ class PaginaImpostazioni(Pagina):
         self.ctx.avvisa("Commissione salvata")
 
     # ───────────────────────── intestazione ─────────────────────────
+    def _card_settore(self):
+        from tkclienti.accettazione import scegli_settore, settore_scelto
+        s = settore_scelto(self.ctx.impostazioni)
+        k, v = card()
+        v.addLayout(titolo_card("Il tuo settore", "attrezzi", ACCENTO))
+        v.addWidget(_descrizione(f"{s.nome}: per ogni cliente {', '.join(s.campi)}." if s and s.campi else
+                                 (f"{s.nome}." if s else "Scegli di cosa ti occupi: ogni cliente avrà i dati giusti "
+                                                       "per il tuo lavoro (per l'officina: vettura, targa, km).")))
+
+        def cambia():
+            if scegli_settore(self.ctx) is not None:
+                self.aggiorna()
+        v.addWidget(pulsante("Cambia settore" if s else "Scegli il settore", cambia, "modifica", ""))
+        return k
+
     def _card_intestazione(self):
         k, v = card()
-        v.addLayout(titolo_card("Intestazione dei preventivi PDF", "pdf", ROSSO))
-        v.addWidget(_descrizione("I dati della TUA attività: compaiono in cima al PDF e in fondo. Si sincronizzano "
-                                 "con gli altri dispositivi."))
+        v.addLayout(titolo_card("La tua attività (intestazione dei PDF)", "pdf", ROSSO))
+        v.addWidget(_descrizione("I dati della TUA attività: in cima e in fondo a preventivi e accettazioni. Si "
+                                 "sincronizzano con gli altri dispositivi e con tk-note, dove escono nelle stampe "
+                                 "delle schede."))
         c = self.campi
         for x in (c["ragioneSociale"], c["indirizzo"], griglia_campi([c["cap"], c["provincia"]]), c["citta"],
                   griglia_campi([c["piva"], c["codiceFiscale"]]), griglia_campi([c["telefono"], c["email"]]),

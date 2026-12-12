@@ -57,6 +57,22 @@ class Impostazioni:
         if settings.value("agg_commissione") is None and self.commissione.percentuale_default > 0:
             settings.setValue("agg_commissione", 1)
 
+    @property
+    def settore(self):
+        """Di cosa si occupa (id dei settori in campi_cliente.py); vuoto = non ancora scelto."""
+        return str(self.s.value("settore", "") or "")
+
+    def imposta_settore(self, id):
+        self.s.setValue("settore", id)
+
+    @property
+    def settore_chiesto(self):
+        """Al primo avvio si chiede il settore una volta sola (anche se si salta)."""
+        return str(self.s.value("settore_chiesto", "") or "") in ("1", "true", "True")
+
+    def segna_settore_chiesto(self):
+        self.s.setValue("settore_chiesto", "1")
+
     def value(self, k, predefinito=None):
         return self.s.value(k, predefinito)
 

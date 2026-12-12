@@ -9,7 +9,7 @@ from tkclienti.formati import adesso, nuovo_uid
 from tkclienti.modelli import (ORIGINE_LISTINO, PREFISSO_LISTINO, Articolo, Cliente, Movimento, Preventivo, RigaPreventivo)
 
 NOME_DATABASE = "tk_clienti.db"
-VERSIONE_DATABASE = 5
+VERSIONE_DATABASE = 6
 
 LISTINO, CLIENTI, PREVENTIVI = "listino", "clienti", "preventivi"
 DOMINI = (LISTINO, CLIENTI, PREVENTIVI)
@@ -57,6 +57,8 @@ SCHEMA_4 = [
 
 # schema 5 (coppia con tk-note): il legame del cliente con la sua cartella in tk-note
 SCHEMA_5 = ["ALTER TABLE clienti ADD COLUMN rifNote TEXT NOT NULL DEFAULT ''"]
+# schema 6: gli altri dati del cliente (Vettura, Targa, Km…) in righe «Nome: valore», come in tk-note
+SCHEMA_6 = ["ALTER TABLE clienti ADD COLUMN campi TEXT NOT NULL DEFAULT ''"]
 
 
 def assegna_uid(db):
@@ -90,7 +92,7 @@ def apri_database(percorso):
     db.execute("PRAGMA foreign_keys = ON")
     versione = db.execute("PRAGMA user_version").fetchone()[0]
     if versione == 0:
-        for s in SCHEMA + SCHEMA_4 + SCHEMA_5:
+        for s in SCHEMA + SCHEMA_4 + SCHEMA_5 + SCHEMA_6:
             db.execute(s)
     else:
         if versione < 2:
@@ -105,6 +107,9 @@ def apri_database(percorso):
                 db.execute(s)
         if versione < 5:
             for s in SCHEMA_5:
+                db.execute(s)
+        if versione < 6:
+            for s in SCHEMA_6:
                 db.execute(s)
     db.execute(f"PRAGMA user_version = {VERSIONE_DATABASE}")
     assegna_uid(db)

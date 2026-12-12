@@ -29,8 +29,10 @@ class Cliente:
     CAMPI_TESTO = ("nome", "cognome", "telefono", "email", "piva", "codiceFiscale", "codiceSdi", "pec", "indirizzo",
                    "cap", "citta", "provincia", "note", "tag")
 
-    def __init__(self, id=0, commissionePerc=-1.0, createdAt=None, updatedAt=None, uid="", rifNote="", **testi):
+    def __init__(self, id=0, commissionePerc=-1.0, createdAt=None, updatedAt=None, uid="", rifNote="", campi="",
+                 **testi):
         self.id = id
+        self.campi = campi  # gli altri dati del cliente (Vettura, Targa, Km…), righe «Nome: valore», come in tk-note
         self.uid = uid  # codice unico, uguale su tutti i dispositivi (sincronizzazione)
         self.rifNote = rifNote  # uid della cartella del cliente in tk-note (legame della coppia)
         for k in self.CAMPI_TESTO:
@@ -51,7 +53,7 @@ class Cliente:
 
     @classmethod
     def da_riga(cls, r):
-        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), rifNote=_s(r.get("rifNote")),
+        return cls(id=_i(r.get("id")), uid=_s(r.get("uid")), rifNote=_s(r.get("rifNote")), campi=_s(r.get("campi")),
                    commissionePerc=_d(r.get("commissionePerc"), -1),
                    createdAt=_i(r.get("createdAt"), adesso()), updatedAt=_i(r.get("updatedAt"), adesso()),
                    **{k: _s(r.get(k)) for k in cls.CAMPI_TESTO})
@@ -65,6 +67,7 @@ class Cliente:
         m["commissionePerc"] = float(self.commissionePerc)
         m["createdAt"] = self.createdAt
         m["updatedAt"] = self.updatedAt
+        m["campi"] = self.campi
         return m
 
     def copia(self):

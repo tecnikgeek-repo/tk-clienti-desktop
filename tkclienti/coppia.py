@@ -48,13 +48,14 @@ def contatta(ctx, telefono):
 
 # ───────────────────────── il cliente tra le due app ─────────────────────────
 
-_CAMPI = ("uid", "rif", "nome", "telefono", "email", "indirizzo")
+_CAMPI = ("uid", "rif", "nome", "telefono", "email", "indirizzo", "campi", "agg")
 
 
 def cliente_coppia(c):
     """uid = il cliente qui, rif = la sua cartella in tk-note (se si conosce già)."""
     return json.dumps({"uid": c.uid, "rif": c.rifNote, "nome": c.nominativo, "telefono": c.telefono, "email": c.email,
-                       "indirizzo": c.indirizzo_completo}, ensure_ascii=False)
+                       "indirizzo": c.indirizzo_completo, "campi": c.campi, "agg": str(c.updatedAt)},
+                      ensure_ascii=False)
 
 
 def leggi_cliente_coppia(t):
@@ -75,17 +76,27 @@ def _cifre(s):
     return d[-9:] if len(d) > 9 else d
 
 
-def cliente_da_coppia(archivio, x):
+def cliente_da_coppia(archivio, x, aggiorna=False):
     """Il cliente arrivato da tk-note: prima il legame (uid), poi lo stesso nome (nei due ordini), poi lo stesso
     telefono, altrimenti uno nuovo. Il legame con la cartella si ricorda. I contatti che mancano si completano,
-    quelli già scritti non si toccano. Restituisce l'id."""
+    quelli già scritti non si toccano; gli altri dati (Targa, Km…) più recenti di quelli di qui, o arrivati con
+    un'accettazione (aggiorna), sostituiscono i vecchi. Restituisce l'id."""
+    from tkclienti.campi_cliente import aggiorna_campi, completa_campi, leggi_campi, scrivi_campi
     x = {k: x.get(k, "") for k in _CAMPI}
     trovato = trova_cliente_da_coppia(archivio, x)
     if trovato is None:
         return archivio.salva_cliente(Cliente(uid=_uid_da(archivio, x["uid"]), nome=x["nome"] or "Cliente",
                                               telefono=x["telefono"], email=x["email"], indirizzo=x["indirizzo"],
-                                              rifNote=x["uid"]))
+                                              rifNote=x["uid"], campi=completa_campi("", x["campi"])))
     cambiato = False
+    try:
+        piu_nuovo = aggiorna or int(x["agg"] or 0) > int(trovato.updatedAt or 0)
+    except ValueError:
+        piu_nuovo = aggiorna
+    campi = aggiorna_campi(trovato.campi, leggi_campi(x["campi"])) if piu_nuovo else completa_campi(trovato.campi,
+                                                                                                    x["campi"])
+    if campi != scrivi_campi(leggi_campi(trovato.campi)):
+        trovato.campi, cambiato = campi, True
     if x["uid"] and trovato.rifNote != x["uid"]:
         trovato.rifNote, cambiato = x["uid"], True
     if not trovato.telefono.strip() and x["telefono"]:
@@ -138,16 +149,31 @@ def trova_cliente_da_coppia(archivio, x):
     return trovato
 
 
-def rubrica(archivio):
+def rubrica(archivio, imp=None):
     """La rubrica di tk-clienti per il giro nello spazio Google: i clienti vanno in tk-note come cartelle, le
-    cartelle dei clienti di tk-note diventano clienti qui (quelli cancellati qui non tornano)."""
+    cartelle dei clienti di tk-note diventano clienti qui (quelli cancellati qui non tornano). Con imp anche
+    l'intestazione dell'attività, la stessa di tk-note (vince la più recente)."""
     def mia():
         return [json.loads(cliente_coppia(c)) for c in archivio.clienti if c.uid]
 
     def arriva(x, nuovo):
         if nuovo or trova_cliente_da_coppia(archivio, x) is not None:
             cliente_da_coppia(archivio, x)
-    return mia, arriva
+    if imp is None:
+        return mia, arriva
+
+    def intestazione():
+        return {**{k: str(v or "") for k, v in imp.intestazione.per_json().items()}, "agg": str(imp.agg_intestazione)}
+
+    def nuova(i):
+        from tkclienti.modelli import Intestazione
+        try:
+            agg = int(i.get("agg") or 0) or None
+        except ValueError:
+            agg = None
+        imp.salva_intestazione(Intestazione.da_json(i), agg)
+        imp.setValue("intestazione_arrivata", True)  # le Impostazioni mostrano quella arrivata
+    return mia, arriva, intestazione, nuova
 
 
 # ───────────────────────── verso tk-note ─────────────────────────
@@ -231,6 +257,16 @@ def manda_pdf_a_tk_note(ctx, pdf, c):
            f"PDF di {c.nominativo}", percorso)
 
 
+def manda_accettazione_a_tk_note(ctx, percorso, c):
+    """Il PDF dell'accettazione da solo nella cartella del cliente in tk-note, senza domande (se tk-note c'è: su
+    questo computer o su un altro dispositivo con Google Drive)."""
+    strada = _strada(ctx)
+    if strada is None or not percorso:
+        return
+    _manda(ctx, strada, {"cosa": "documento", "cliente": cliente_coppia(c), "nome": os.path.basename(percorso)},
+           f"Accettazione di {c.nominativo}", percorso)
+
+
 def manda_conto_a_tk_note(ctx, p, c):
     """Il conto da incassare in tk-note con l'importo del preventivo: lì si segnano gli acconti."""
     strada = _strada(ctx)
@@ -306,7 +342,7 @@ def arrivo_da_nuvola(archivio, memoria, m):
 def giro_nuvola(ctx, drive):
     """Dopo la sincronizzazione dei dati: presenza e messaggi da tk-note. Quanti messaggi sono arrivati."""
     return coppia_nuvola(ctx, drive).giro(lambda m: arrivo_da_nuvola(ctx.archivio, ctx.impostazioni, m),
-                                          rubrica(ctx.archivio))
+                                          rubrica(ctx.archivio, ctx.impostazioni))
 
 
 def arrivo(memoria):

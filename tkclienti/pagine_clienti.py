@@ -9,7 +9,9 @@ from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.comuni import (AMBRA, VERDE, Campo, Pagina, apri_url, avatar, card, casella_ricerca, colonne,
                               griglia_campi, info_riga, pilla, pilla_stato, titolo_card, titolo_sezione)
 from tkclienti.formati import MESI, data, euro, euro_tondo, leggi_numero, per_campo, percentuale
-from tkclienti.grafica import GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic, pulsante
+from tkclienti.grafica import (GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic, mini,
+                               pulsante)
+from tkclienti.campi_cliente import scrivi_campi, titolo_dati
 from tkclienti.modelli import Cliente
 
 
@@ -127,7 +129,9 @@ class PaginaHome(Pagina):
 
         rapide = QHBoxLayout()
         rapide.setSpacing(12)
-        for testo, icona, colore, f in (("Nuovo cliente", "persona+", ACCENTO, lambda: self.ctx.modifica_cliente()),
+        from tkclienti.grafica import ROSSO
+        for testo, icona, colore, f in (("Accettazione", "spunta", ROSSO, lambda: self.ctx.accettazione()),
+                                        ("Nuovo cliente", "persona+", ACCENTO, lambda: self.ctx.modifica_cliente()),
                                         ("Nuovo preventivo", "preventivo+", VERDE, lambda: self.ctx.nuovo_preventivo()),
                                         ("Nuovo articolo", "articolo+", AMBRA, lambda: self.ctx.apri_articolo(0))):
             b = pulsante("  " + testo, f, icona, "", "#ffffff")
@@ -255,10 +259,12 @@ class PaginaCliente(Pagina):
         super().__init__(ctx, "Cliente", indietro=True)
         self.cid = cid
         from tkclienti import coppia
-        self.azioni.addWidget(pulsante("Cartella in tk-note", lambda: coppia.apri_in_tk_note(ctx, self._c()),
-                                       "cartella", ""))
+        self.azioni.addWidget(pulsante("Accettazione", lambda: ctx.accettazione(self._c()), "spunta", "",
+                                       tip="Dati di oggi, lavori richiesti e PDF da far firmare"))
+        self.azioni.addWidget(pulsante("tk-note", lambda: coppia.apri_in_tk_note(ctx, self._c()), "cartella", "",
+                                       tip="Apre la cartella del cliente in tk-note"))
         self.azioni.addWidget(pulsante("Modifica", lambda: ctx.modifica_cliente(self._c()), "modifica", ""))
-        self.azioni.addWidget(pulsante("Elimina", self._elimina, "cestino", "", "#dc2626"))
+        self.azioni.addWidget(mini("cestino", "Elimina il cliente", self._elimina, "#dc2626"))
         self.azioni.addWidget(pulsante("Preventivo", lambda: ctx.nuovo_preventivo(cid), "preventivo+", "accento",
                                        "#ffffff"))
 
@@ -333,6 +339,14 @@ class PaginaCliente(Pagina):
             v.addWidget(b)
         c1.addWidget(k)
 
+        from tkclienti.accettazione import titolo_dati_cliente
+        from tkclienti.campi_cliente import campi_compilati
+        if campi_compilati(c.campi):
+            k, v = card()
+            v.addLayout(titolo_card(titolo_dati_cliente(self.ctx.impostazioni), "attrezzi"))
+            for d in campi_compilati(c.campi):
+                v.addWidget(info_riga(d.nome, d.valore))
+            c1.addWidget(k)
         if c.indirizzo_completo or c.piva or c.codiceFiscale or c.codiceSdi or c.tag:
             k, v = card()
             v.addLayout(titolo_card("Anagrafica", "persona"))
@@ -385,6 +399,10 @@ class PaginaModificaCliente(Pagina):
                                  suggerimento="Vuoto = la percentuale predefinita"),
         }
         self.f["nome"].cambiato.connect(lambda _: self.f["nome"].errore(""))
+        from tkclienti.accettazione import EditorDati, settore_scelto
+        from tkclienti.campi_cliente import campi_da_mostrare
+        self.settore = settore_scelto(ctx.impostazioni)
+        self.editor = EditorDati(campi_da_mostrare(c.campi, self.settore))
         if self.nuovo:
             self.azioni.addWidget(pulsante("Salva soltanto", self._salva, "spunta", ""))
             self.azioni.addWidget(pulsante("Salva e crea preventivo", lambda: self._salva(preventivo=True),
@@ -403,6 +421,7 @@ class PaginaModificaCliente(Pagina):
                 (c1, "Anagrafica", "persona", ACCENTO, [f["nome"], f["cognome"], f["telefono"], f["email"]]),
                 (c1, "Indirizzo", "mappa", ACCENTO, [f["indirizzo"], griglia_campi([f["cap"], f["provincia"]]),
                                                      f["citta"]]),
+                (c2, titolo_dati(self.settore), "attrezzi", ACCENTO, [self.editor]),
                 (c2, "Dati fiscali", "preventivo", ACCENTO, [f["piva"], f["codiceFiscale"], f["codiceSdi"], f["pec"]]),
                 (c2, "Note e categoria", "nota", ACCENTO, [f["tag"], f["note"]])):
             k, v = card()
@@ -433,6 +452,9 @@ class PaginaModificaCliente(Pagina):
         for k in ("nome", "cognome", "telefono", "email", "piva", "codiceFiscale", "codiceSdi", "pec", "indirizzo",
                   "cap", "provincia", "citta", "tag", "note"):
             setattr(c, k, f[k].testo().strip())
+        # i dati del settore lasciati vuoti non si salvano: il modulo li ripropone da solo
+        del_settore = {n.lower().strip() for n in (self.settore.campi if self.settore else [])}
+        c.campi = scrivi_campi([x for x in self.editor.dati if x.valore.strip() or x.nome.lower().strip() not in del_settore])
         comm = f["commissione"].testo().strip()
         c.commissionePerc = -1.0 if not comm else leggi_numero(comm)
         cid = self.ctx.archivio.salva_cliente(c)

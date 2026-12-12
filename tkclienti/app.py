@@ -505,6 +505,10 @@ class MainWindow(QMainWindow):
     def modifica_cliente(self, c=None):
         self._apri(PaginaModificaCliente(self, c))
 
+    def accettazione(self, c=None):
+        from tkclienti.accettazione import PaginaAccettazione
+        self._apri(PaginaAccettazione(self, c))
+
     def apri_preventivo(self, pid):
         self._apri(PaginaPreventivo(self, pid))
 
@@ -1113,6 +1117,10 @@ def main():
         if not impostazioni.value("welcome_ok", False):
             pro.benvenuto(win, BENVENUTO_RIGHE)
             impostazioni.setValue("welcome_ok", True)
+        # al primo avvio: di cosa si occupa, così ogni cliente ha i dati giusti (si può saltare)
+        if not impostazioni.settore and not impostazioni.settore_chiesto:
+            from tkclienti.accettazione import scegli_settore
+            scegli_settore(win, primo_avvio=True)
         win.all_avvio()
         win.check_updates(False)
         pro.invito(win)
