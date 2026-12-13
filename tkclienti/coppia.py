@@ -261,14 +261,19 @@ def manda_pdf_a_tk_note(ctx, pdf, c):
            f"PDF di {c.nominativo}", percorso)
 
 
-def manda_conto_a_tk_note(ctx, p, c):
-    """Il conto da incassare in tk-note con l'importo del preventivo: lì si segnano gli acconti."""
+def manda_conto_a_tk_note(ctx, p, c, pdf=None):
+    """Il conto da incassare in tk-note con l'importo del preventivo (lì si segnano gli acconti) e il suo PDF."""
     strada = _strada(ctx)
     if strada is None:
         consiglia_tk_note(ctx)
         return
-    _manda(ctx, strada, {"cosa": "conto", "cliente": cliente_coppia(c), "titolo": f"Preventivo {p.numero}",
-                         "importo": str(round(p.totale * 100))}, f"Conto del preventivo {p.numero} di {c.nominativo}")
+    # il PDF va insieme al conto: in tk-note arrivano tutti e due nella stessa cartella
+    percorso = pdf() if pdf else None
+    dati = {"cosa": "conto", "cliente": cliente_coppia(c), "titolo": f"Preventivo {p.numero}",
+            "importo": str(round(p.totale * 100))}
+    if percorso:
+        dati["nome"] = os.path.basename(percorso)
+    _manda(ctx, strada, dati, f"Conto del preventivo {p.numero} di {c.nominativo}", percorso or None)
 
 
 def apri_in_tk_note(ctx, c):

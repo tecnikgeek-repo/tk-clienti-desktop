@@ -298,7 +298,7 @@ class PaginaPreventivo(Pagina):
         r2.setSpacing(8)
         r2.addWidget(pulsante("PDF in tk-note", lambda: coppia.manda_pdf_a_tk_note(self.ctx, self.pdf, c),
                               "cartella", "", ACCENTO), 1)
-        r2.addWidget(pulsante("Conto in tk-note", lambda: coppia.manda_conto_a_tk_note(self.ctx, p, c),
+        r2.addWidget(pulsante("Conto in tk-note", lambda: coppia.manda_conto_a_tk_note(self.ctx, p, c, self.pdf),
                               "euro", "", "#ea580c"), 1)
         if c is not None:
             v.addLayout(r2)
