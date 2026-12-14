@@ -299,6 +299,7 @@ class PaginaImpostazioni(Pagina):
         self.box_campi = QVBoxLayout()
         sx.addLayout(self.box_campi)
         self._ordine_campi = None  # tutti i dati fra cui scegliere, nell'ordine sullo schermo
+        self._agg_campi = None  # la scelta mostrata: se ne arriva una dall'altro dispositivo, la card si rifà
         self.box_dati = QVBoxLayout()
         self.box_dati.setSpacing(12)
         dx.addLayout(self.box_dati)
@@ -550,6 +551,8 @@ class PaginaImpostazioni(Pagina):
         """Prima quelli scelti (nel loro ordine), poi gli altri; le colonne nuove arrivano in fondo da sole."""
         from tkclienti.campi_listino import campi_disponibili, campi_scelti
         imp = self.ctx.impostazioni
+        if imp.agg_listino != self._agg_campi:
+            self._agg_campi, self._ordine_campi = imp.agg_listino, None
         tutti = campi_disponibili(imp.colonne_listino)
         prima = self._ordine_campi or campi_scelti(imp.campi_listino)
         return [k for k in prima if k in tutti] + [k for k in tutti if k not in prima]
@@ -560,7 +563,10 @@ class PaginaImpostazioni(Pagina):
         self._rifai_campi()
 
     def _rifai_campi(self):
+        """Dopo ogni modifica qui: la card si ridisegna e la scelta va anche sugli altri dispositivi."""
         from tkclienti.comuni import svuota
+        self._agg_campi = self.ctx.impostazioni.agg_listino
+        self.ctx.regista.fra_poco()
         svuota(self.box_campi)
         self.box_campi.addWidget(self._card_campi_listino())
 

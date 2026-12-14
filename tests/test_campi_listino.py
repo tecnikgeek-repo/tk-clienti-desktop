@@ -106,6 +106,17 @@ def impostazioni_colonne_scelta_e_colonna_tolta():
     uguale(i.campi_listino, ["col:Modello", "codice"])
     i.togli_colonna_listino("Modello")
     uguale((i.colonne_listino, i.campi_listino), (["Marca", "Colore"], ["codice"]))
+    uguale(i.agg_listino > 1, True, "toccata adesso: va sugli altri dispositivi")
+    i.salva_listino_da_altri(["prezzo"], ["Marca"], 5)
+    uguale((i.campi_listino, i.colonne_listino, i.agg_listino), (["prezzo"], ["Marca"], 5))
+
+
+@prova
+def scelta_fatta_prima_della_sincronizzazione():
+    i = impostazioni()
+    uguale(i.agg_listino, 0)
+    i.s.setValue("campi_listino", '["codice"]')
+    uguale(i.agg_listino, 1, "vale poco, ma c'è")
 
 
 @prova

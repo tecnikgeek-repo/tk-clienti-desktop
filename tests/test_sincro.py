@@ -67,6 +67,10 @@ class MemoriaFinta:
         self.commissione = ConfigCommissione()
         self.agg_intestazione = self.agg_commissione = 0
         self.drive_letti, self.drive_impronta = {}, ""
+        self.campi_listino, self.colonne_listino, self.agg_listino = [], [], 0
+
+    def salva_listino_da_altri(self, campi, colonne, agg):
+        self.campi_listino, self.colonne_listino, self.agg_listino = campi, colonne, agg
 
     def salva_intestazione(self, i, agg=None):
         self.intestazione, self.agg_intestazione = i, agg if agg is not None else int(time.time() * 1000)
@@ -283,6 +287,24 @@ def svuota_solo_i_file_di_tk_clienti():
 
 
 @prova
+def scelta_dei_dati_degli_articoli():
+    _, a, b = coppia()
+    a.sync()
+    uguale("listino" in a.s.stato(), False, "mai toccata: il file resta quello di prima")
+    a.m.campi_listino, a.m.colonne_listino, a.m.agg_listino = ["codice", "col:Marca", "prezzo"], ["Marca", "Modello"], 100
+    a.sync()
+    b.sync()
+    uguale(b.m.campi_listino, ["codice", "col:Marca", "prezzo"])
+    uguale(b.m.colonne_listino, ["Marca", "Modello"])
+    b.m.campi_listino, b.m.agg_listino = ["col:Modello", "codice"], 200
+    for d in (b, a, b):
+        d.sync()
+    uguale(a.m.campi_listino, ["col:Modello", "codice"], "vale l'ultima")
+    uguale(b.m.campi_listino, ["col:Modello", "codice"], "una scelta più vecchia non torna indietro")
+    uguale(a.m.agg_listino, 200)
+
+
+@prova
 def uid_dopo_l_aggiornamento():
     _, a, _ = coppia()
     id_c = a.a.salva_cliente(Cliente(nome="Ivo"))
@@ -312,6 +334,8 @@ def legge_il_file_scritto_dal_telefono():
     uguale(pc.m.intestazione.ragioneSociale, "Officina Esposito")
     uguale(pc.m.commissione.base_calcolo, BASE_TOTALE)
     uguale(len(pc.a.eliminati), 1, "la cancellazione del telefono resta ricordata")
+    uguale(pc.m.campi_listino, ["codice", "col:Marca", "descrizione"], "la scelta dei dati arriva")
+    uguale(pc.m.colonne_listino, ["Marca"])
     # rimesso in uscita dal computer, il contenuto è lo stesso del telefono
     tel = json.loads(testo)
     mio = pc.s.stato()
@@ -328,6 +352,7 @@ def campione(dove):
     a.a.movimenta_giacenza(a.a.articolo_per_codice("B7"), -1, "SCARICO", "Vendita")
     nuovo_preventivo(a.a, id_c, codice="B7")
     a.m.salva_intestazione(Intestazione(ragioneSociale="Ricambi Bianchi"))
+    a.m.salva_listino_da_altri(["col:Modello", "prezzo"], ["Modello"], 7)
     a.sync()
     with open(dove, "w", encoding="utf-8") as fh:
         fh.write(n.file["clienti-dati-aaaa.json"][0])

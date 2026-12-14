@@ -437,7 +437,8 @@ def _senza(r, via):
 class SincroClienti:
     """Port fedele di SincroClienti (sincro_drive.dart): stesse regole, stesso risultato su telefono e computer.
     [mem] = impostazioni: intestazione, commissione, agg_intestazione, agg_commissione, salva_intestazione(i, agg),
-    salva_commissione(c, agg), drive_letti, drive_impronta, salva_drive_letti(letti, impronta)."""
+    salva_commissione(c, agg), drive_letti, drive_impronta, salva_drive_letti(letti, impronta), campi_listino,
+    colonne_listino, agg_listino, salva_listino_da_altri(campi, colonne, agg)."""
 
     def __init__(self, archivio, mem, nuvola, dispositivo, temp):
         self.a, self.mem, self.nuvola = archivio, mem, nuvola
@@ -461,6 +462,10 @@ class SincroClienti:
             righe.setdefault(r["preventivoId"], []).append(
                 {**_senza(r, ("id", "preventivoId", "articoloId")), "articolo": codice_art.get(r["articoloId"])})
         m = self.mem
+        listino = {}
+        if m.agg_listino > 0:  # solo da quando qualcuno l'ha toccata: il file resta quello di prima
+            listino = {"listino": {"campi": list(m.campi_listino), "colonne": list(m.colonne_listino),
+                                   "agg": m.agg_listino}}
         return {
             "app": _APP,
             "formato": _FORMATO,
@@ -474,6 +479,7 @@ class SincroClienti:
             "intestazione": {**m.intestazione.per_json(), "agg": m.agg_intestazione},
             "commissione": {"percentuale": m.commissione.percentuale_default, "base": m.commissione.base_calcolo,
                             "agg": m.agg_commissione},
+            **listino,
             "eliminati": dict(sorted(self.a.eliminati.items())),
         }
 
@@ -656,7 +662,7 @@ class SincroClienti:
 
         self.a._transazione(lavoro)
 
-        # 6. intestazione del PDF e commissione: vale l'ultima modifica
+        # 6. intestazione del PDF, commissione e dati degli articoli: vale l'ultima modifica
         it = m.get("intestazione")
         if isinstance(it, dict) and _n(it.get("agg")) > self.mem.agg_intestazione:
             self.mem.salva_intestazione(Intestazione.da_json(it), agg=_n(it.get("agg")))
@@ -666,6 +672,11 @@ class SincroClienti:
             self.mem.salva_commissione(ConfigCommissione(
                 float(perc) if isinstance(perc, (int, float)) else 0.0, str(co.get("base") or BASE_IMPONIBILE)),
                 agg=_n(co.get("agg")))
+        li = m.get("listino")
+        if isinstance(li, dict) and _n(li.get("agg")) > self.mem.agg_listino:
+            def lista(v):
+                return [str(x) for x in v] if isinstance(v, list) else []
+            self.mem.salva_listino_da_altri(lista(li.get("campi")), lista(li.get("colonne")), _n(li.get("agg")))
 
 
 def _ms(d):

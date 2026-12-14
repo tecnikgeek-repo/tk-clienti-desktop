@@ -54,6 +54,27 @@ class _CampiListino:
 
     def salva_campi_listino(self, chiavi):
         self.s.setValue("campi_listino", json.dumps(list(chiavi)))
+        self._toccato_listino()
+
+    def _toccato_listino(self):
+        self.s.setValue("agg_listino", int(time.time() * 1000))
+
+    @property
+    def agg_listino(self):
+        """Ultima modifica della scelta o delle colonne (va sugli altri dispositivi). Chi le aveva già prima della
+        sincronizzazione parte da 1: vale più di un dispositivo nuovo, meno di qualunque modifica vera."""
+        try:
+            v = self.s.value("agg_listino")
+            if v is not None:
+                return int(v)
+        except (TypeError, ValueError):
+            pass
+        return 1 if self.campi_listino or self.colonne_listino else 0
+
+    def salva_listino_da_altri(self, campi, colonne, agg):
+        self.s.setValue("campi_listino", json.dumps(list(campi)))
+        self.s.setValue("colonne_listino", json.dumps(list(colonne)))
+        self.s.setValue("agg_listino", agg)
 
     @property
     def colonne_listino(self):
@@ -71,6 +92,7 @@ class _CampiListino:
             nuove.append(c)
         if nuove:
             self.s.setValue("colonne_listino", json.dumps(l))
+            self._toccato_listino()
         return nuove
 
     def togli_colonna_listino(self, colonna):
