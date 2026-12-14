@@ -13,6 +13,7 @@ import time
 
 from tkclienti.archivio import CLIENTI, LISTINO, PREVENTIVI, Avviso
 from tkclienti.backup import (leggi_file_clienti, leggi_file_preventivi, serializza_clienti, serializza_preventivi)
+from tkclienti.campi_listino import frase_colonne_nuove
 from tkclienti.formati import adesso
 from tkclienti.impostazioni import ConfigFile
 from tkclienti.listino import hash_articoli, leggi_listino, scrivi_xlsx
@@ -228,15 +229,18 @@ class Sincronia:
         if not lettura.articoli and lettura.errori and not lettura.codici_visti:
             return Esito(False, lettura.errori[0])
         scritti = self.archivio.scrivi_listino(lettura.articoli)
+        # le colonne in più mai viste (Marca, Modello…) entrano fra i dati da scegliere nelle Impostazioni
+        avviso_colonne = frase_colonne_nuove(self.impostazioni.aggiungi_colonne_listino(lettura.colonne))
         # tolti solo gli articoli del listino spariti dal file; quelli aggiunti a mano restano
         tolti = 0
         if lettura.codici_visti and not lettura.errori:
             tolti = self.archivio.togli_listino_assenti(lettura.codici_visti, origine)
         if lettura.errori:
-            return Esito(False, f"Aggiornato con avvisi: {len(lettura.errori)} righe ignorate ({lettura.errori[0]})",
+            return Esito(False, f"Aggiornato con avvisi: {len(lettura.errori)} righe ignorate ({lettura.errori[0]})"
+                                f"{avviso_colonne}",
                          {"articoli": scritti, "righe": lettura.totali})
         return Esito(True, f"Listino aggiornato: {scritti} articoli su {lettura.totali} righe"
-                           f"{f', tolti {tolti} non più nel file' if tolti else ''}",
+                           f"{f', tolti {tolti} non più nel file' if tolti else ''}{avviso_colonne}",
                      {"articoli": scritti, "righe": lettura.totali})
 
     def importa_listino_byte(self, dati, nome):

@@ -37,7 +37,49 @@ class ConfigFile:
                    n("modificato"), n("dimensione"), str(j.get("hash") or ""))
 
 
-class Impostazioni:
+class _CampiListino:
+    """I dati degli articoli da vedere e le colonne in più viste nei listini (come impostazioni.dart)."""
+
+    def _lista(self, k):
+        try:
+            v = json.loads(self.s.value(k, "") or "[]")
+            return [str(x) for x in v] if isinstance(v, list) else []
+        except (ValueError, TypeError):
+            return []
+
+    @property
+    def campi_listino(self):
+        """I dati degli articoli da vedere, nell'ordine scelto (chiavi di campi_listino.py); vuota = come sempre."""
+        return self._lista("campi_listino")
+
+    def salva_campi_listino(self, chiavi):
+        self.s.setValue("campi_listino", json.dumps(list(chiavi)))
+
+    @property
+    def colonne_listino(self):
+        """Le colonne in più trovate nei listini caricati (Marca, Modello…), fra cui scegliere."""
+        return self._lista("colonne_listino")
+
+    def aggiungi_colonne_listino(self, colonne):
+        """Aggiunge le colonne di un listino appena caricato; restituisce quelle mai viste prima."""
+        l, nuove = self.colonne_listino, []
+        for c in colonne:
+            k = c.lower().strip()
+            if not c.strip() or any(x.lower().strip() == k for x in l):
+                continue
+            l.append(c)
+            nuove.append(c)
+        if nuove:
+            self.s.setValue("colonne_listino", json.dumps(l))
+        return nuove
+
+    def togli_colonna_listino(self, colonna):
+        """Toglie dall'elenco una colonna che non serve più (e dalla scelta)."""
+        self.s.setValue("colonne_listino", json.dumps([c for c in self.colonne_listino if c != colonna]))
+        self.salva_campi_listino([k for k in self.campi_listino if k != f"col:{colonna}"])
+
+
+class Impostazioni(_CampiListino):
     def __init__(self, settings):
         self.s = settings
         it = settings.value("intestazione")

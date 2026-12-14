@@ -155,16 +155,40 @@ def _a_capo(testo, massimo):
     return righe
 
 
-def _altezza_riga(r):
-    return 14 + len(_a_capo(r.descrizione, 28)) * 12 + 6
+def _dettagli(s):
+    """Le righe dei dati dell'articolo (Marca, Modello…) sotto la descrizione, in piccolo: si va a capo fra un dato
+    e l'altro (mai a metà di «Marca: Bosch», se ci sta in una riga)."""
+    if not (s or "").strip():
+        return []
+    righe, r = [], ""
+    for pezzo in s.split(" · "):
+        if not r:
+            r = pezzo
+        elif len(r) + 3 + len(pezzo) <= 36:
+            r = f"{r} · {pezzo}"
+        else:
+            righe += _a_capo(r, 36)
+            r = pezzo
+    if r:
+        righe += _a_capo(r, 36)
+    return righe
+
+
+def _altezza_riga(r, dettagli=""):
+    return 14 + len(_a_capo(r.descrizione, 28)) * 12 + len(_dettagli(dettagli)) * 10 + 6
 
 
 def _intero(v):
     return str(arrotonda(v))
 
 
-def disegna(dispositivo, p, c, righe, it, nuova_pagina):
-    """Disegna il preventivo su dispositivo (QPdfWriter o QPrinter). nuova_pagina() passa alla pagina dopo."""
+def disegna(dispositivo, p, c, righe, it, nuova_pagina, dettagli=None):
+    """Disegna il preventivo su dispositivo (QPdfWriter o QPrinter). nuova_pagina() passa alla pagina dopo.
+    dettagli = per ogni riga i dati dell'articolo scelti nelle Impostazioni (Marca, Modello…), '' = niente."""
+    dettagli = dettagli or []
+
+    def det(i):
+        return dettagli[i] if i < len(dettagli) else ""
     painter = QPainter(dispositivo)
     try:
         # punti tipografici: 1 unità = 1/72 di pollice, origine in alto a sinistra della pagina
@@ -173,8 +197,8 @@ def disegna(dispositivo, p, c, righe, it, nuova_pagina):
         t = Tela(painter, dispositivo)
         # pagine totali per «PAG. 1 / 2»: stesso calcolo dell'impaginazione qui sotto
         tot_pagine, y_stima = 1, 282.0
-        for r in righe:
-            h = _altezza_riga(r)
+        for i, r in enumerate(righe):
+            h = _altezza_riga(r, det(i))
             if y_stima + h > PAG_H - MARG_GIU - 200:
                 tot_pagine += 1
                 y_stima = 130
@@ -184,14 +208,14 @@ def disegna(dispositivo, p, c, righe, it, nuova_pagina):
         y = _destinatario(t, y, c)
         y = _intestazione_tabella(t, y + 18)
         for i, r in enumerate(righe):
-            h = _altezza_riga(r)
+            h = _altezza_riga(r, det(i))
             if y + h > PAG_H - MARG_GIU - 200:
                 _piede(t, num_pagina, tot_pagine, it)
                 num_pagina += 1
                 nuova_pagina()
                 y = _testata(t, it, p, ridotta=True)
                 y = _intestazione_tabella(t, y + 12)
-            _riga(t, y, i + 1, r)
+            _riga(t, y, i + 1, r, det(i))
             y += h
         y += 24
         y = _totali(t, y, p, righe)
@@ -203,7 +227,7 @@ def disegna(dispositivo, p, c, righe, it, nuova_pagina):
         painter.end()
 
 
-def crea_pdf(p, c, righe, it, percorso):
+def crea_pdf(p, c, righe, it, percorso, dettagli=None):
     """Scrive il PDF del preventivo in percorso."""
     w = QPdfWriter(percorso)
     w.setResolution(1200)
@@ -211,11 +235,11 @@ def crea_pdf(p, c, righe, it, percorso):
                                 QMarginsF(0, 0, 0, 0)))
     w.setTitle(f"Preventivo {p.numero}")
     w.setCreator("tk-clienti")
-    disegna(w, p, c, righe, it, w.newPage)
+    disegna(w, p, c, righe, it, w.newPage, dettagli)
     return percorso
 
 
-def stampa(parent, p, c, righe, it):
+def stampa(parent, p, c, righe, it, dettagli=None):
     """Finestra di stampa del sistema e poi lo stesso disegno del PDF sulla stampante. Vero se stampato."""
     from PySide6.QtPrintSupport import QPrintDialog, QPrinter
     pr = QPrinter(QPrinter.PrinterMode.HighResolution)
@@ -226,7 +250,7 @@ def stampa(parent, p, c, righe, it):
     d.setWindowTitle("Stampa il preventivo")
     if d.exec() != QPrintDialog.DialogCode.Accepted:
         return False
-    disegna(pr, p, c, righe, it, pr.newPage)
+    disegna(pr, p, c, righe, it, pr.newPage, dettagli)
     return True
 
 
@@ -293,14 +317,17 @@ def _intestazione_tabella(t, y0):
     return y0 + h
 
 
-def _riga(t, y0, indice, r):
+def _riga(t, y0, indice, r, dettagli=""):
     desc = _a_capo(r.descrizione, 28)
-    h = 14 + len(desc) * 12 + 6.0
+    det = _dettagli(dettagli)
+    h = float(_altezza_riga(r, dettagli))
     if indice % 2 == 0:
         t.rett(MARG_X, y0, CONT_W, h, ZEBRA)
     t.testo(r.codice, COL1, y0 + 14, 9, bold=True)
     for i, d in enumerate(desc):
         t.testo(d, COL2, y0 + 14 + i * 12, 9, colore=TESTO2)
+    for i, d in enumerate(det):
+        t.testo(d, COL2, y0 + 14 + len(desc) * 12 + i * 10 - 1, 7.5, colore=TENUE)
     t.testo(f"{numero(r.quantita)} {r.unitaMisura}", COL3, y0 + 14, 9, colore=TESTO2, a="dx")
     t.testo(euro(r.prezzoUnitario), COL4, y0 + 14, 9, colore=TESTO2, a="dx")
     t.testo(f"{_intero(r.scontoPercentuale)}%" if r.scontoPercentuale > 0 else "—", COL5, y0 + 14, 9, colore=TESTO2,

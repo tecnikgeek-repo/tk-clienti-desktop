@@ -102,9 +102,11 @@ def nome_altro_listino(origine):
 class Articolo:
     def __init__(self, id=0, codice="", descrizione="", prezzoListino=0.0, prezzoRivenditore=0.0, pagina=None,
                  ean13="", giacenza=0.0, unitaMisura="PZ", categoria="", note="", origine=ORIGINE_MANUALE,
-                 createdAt=None, updatedAt=None):
+                 createdAt=None, updatedAt=None, campi=""):
         self.id = id
         self.codice, self.descrizione = codice, descrizione
+        # le altre colonne del listino (Marca, Modello, Colore…) in righe «Nome: valore», come i campi del cliente
+        self.campi = campi
         self.prezzoListino, self.prezzoRivenditore = float(prezzoListino), float(prezzoRivenditore)
         self.pagina = pagina
         self.ean13 = ean13
@@ -128,14 +130,15 @@ class Articolo:
                    pagina=_int_o_niente(r.get("pagina")), ean13=_s(r.get("ean13")), giacenza=_d(r.get("giacenza")),
                    unitaMisura=_s(r.get("unitaMisura"), "PZ"), categoria=_s(r.get("categoria")),
                    note=_s(r.get("note")), origine=_s(r.get("origine"), ORIGINE_MANUALE),
-                   createdAt=_i(r.get("createdAt"), adesso()), updatedAt=_i(r.get("updatedAt"), adesso()))
+                   createdAt=_i(r.get("createdAt"), adesso()), updatedAt=_i(r.get("updatedAt"), adesso()),
+                   campi=_s(r.get("campi")))
 
     def per_db(self, con_id=True):
         m = {"id": self.id} if con_id else {}
         m.update({"codice": self.codice, "descrizione": self.descrizione, "prezzoListino": self.prezzoListino,
                   "prezzoRivenditore": self.prezzoRivenditore, "pagina": self.pagina, "ean13": self.ean13,
                   "giacenza": self.giacenza, "unitaMisura": self.unitaMisura, "categoria": self.categoria,
-                  "note": self.note, "origine": self.origine, "createdAt": self.createdAt,
+                  "note": self.note, "origine": self.origine, "campi": self.campi, "createdAt": self.createdAt,
                   "updatedAt": self.updatedAt})
         return m
 

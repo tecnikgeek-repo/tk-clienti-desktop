@@ -9,7 +9,7 @@ from tkclienti.formati import adesso, nuovo_uid
 from tkclienti.modelli import (ORIGINE_LISTINO, PREFISSO_LISTINO, Articolo, Cliente, Movimento, Preventivo, RigaPreventivo)
 
 NOME_DATABASE = "tk_clienti.db"
-VERSIONE_DATABASE = 6
+VERSIONE_DATABASE = 7
 
 LISTINO, CLIENTI, PREVENTIVI = "listino", "clienti", "preventivi"
 DOMINI = (LISTINO, CLIENTI, PREVENTIVI)
@@ -59,6 +59,8 @@ SCHEMA_4 = [
 SCHEMA_5 = ["ALTER TABLE clienti ADD COLUMN rifNote TEXT NOT NULL DEFAULT ''"]
 # schema 6: gli altri dati del cliente (Vettura, Targa, Km…) in righe «Nome: valore», come in tk-note
 SCHEMA_6 = ["ALTER TABLE clienti ADD COLUMN campi TEXT NOT NULL DEFAULT ''"]
+# schema 7: «campi» anche negli articoli: le altre colonne del listino (Marca, Modello…)
+SCHEMA_7 = ["ALTER TABLE articoli ADD COLUMN campi TEXT NOT NULL DEFAULT ''"]
 
 
 def assegna_uid(db):
@@ -92,7 +94,7 @@ def apri_database(percorso):
     db.execute("PRAGMA foreign_keys = ON")
     versione = db.execute("PRAGMA user_version").fetchone()[0]
     if versione == 0:
-        for s in SCHEMA + SCHEMA_4 + SCHEMA_5 + SCHEMA_6:
+        for s in SCHEMA + SCHEMA_4 + SCHEMA_5 + SCHEMA_6 + SCHEMA_7:
             db.execute(s)
     else:
         if versione < 2:
@@ -110,6 +112,10 @@ def apri_database(percorso):
                 db.execute(s)
         if versione < 6:
             for s in SCHEMA_6:
+                db.execute(s)
+        # la colonna potrebbe esserci già (database rimesso a una versione vecchia): si aggiunge solo se manca
+        if versione < 7 and not any(c[1] == "campi" for c in db.execute("PRAGMA table_info(articoli)")):
+            for s in SCHEMA_7:
                 db.execute(s)
     db.execute(f"PRAGMA user_version = {VERSIONE_DATABASE}")
     assegna_uid(db)

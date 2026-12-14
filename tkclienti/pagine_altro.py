@@ -296,6 +296,9 @@ class PaginaImpostazioni(Pagina):
         sx.addWidget(self._card_commissione())
         self.box_listino = QVBoxLayout()
         sx.addLayout(self.box_listino)
+        self.box_campi = QVBoxLayout()
+        sx.addLayout(self.box_campi)
+        self._ordine_campi = None  # tutti i dati fra cui scegliere, nell'ordine sullo schermo
         self.box_dati = QVBoxLayout()
         self.box_dati.setSpacing(12)
         dx.addLayout(self.box_dati)
@@ -315,6 +318,7 @@ class PaginaImpostazioni(Pagina):
                 c.imposta(str(it.get(k) or ""))
         svuota(self.box_su)
         svuota(self.box_listino)
+        svuota(self.box_campi)
         svuota(self.box_dati)
         self.riempi()
         self.sporca = False
@@ -322,6 +326,7 @@ class PaginaImpostazioni(Pagina):
     def riempi(self):
         drive = self.ctx.impostazioni.drive
         self.box_listino.addWidget(self._card_listino())
+        self.box_campi.addWidget(self._card_campi_listino())
         self.box_su.addWidget(self._card_drive())
         from tkclienti.coppia import card_in_coppia
         self.box_su.addWidget(card_in_coppia(self.ctx))
@@ -537,6 +542,93 @@ class PaginaImpostazioni(Pagina):
         for w in k.findChildren(QWidget):
             if occupato and hasattr(w, "clicked"):
                 w.setEnabled(False)
+        return k
+
+    # ───────────────────────── dati degli articoli ─────────────────────────
+
+    def _campi_in_ordine(self):
+        """Prima quelli scelti (nel loro ordine), poi gli altri; le colonne nuove arrivano in fondo da sole."""
+        from tkclienti.campi_listino import campi_disponibili, campi_scelti
+        imp = self.ctx.impostazioni
+        tutti = campi_disponibili(imp.colonne_listino)
+        prima = self._ordine_campi or campi_scelti(imp.campi_listino)
+        return [k for k in prima if k in tutti] + [k for k in tutti if k not in prima]
+
+    def _salva_campi(self, ordine, accesi):
+        self._ordine_campi = ordine
+        self.ctx.impostazioni.salva_campi_listino([k for k in ordine if k in accesi])
+        self._rifai_campi()
+
+    def _rifai_campi(self):
+        from tkclienti.comuni import svuota
+        svuota(self.box_campi)
+        self.box_campi.addWidget(self._card_campi_listino())
+
+    def _card_campi_listino(self):
+        from tkclienti.campi_listino import campi_scelti, e_colonna, nome_campo_listino
+        from tkclienti.comuni import pilla
+        imp = self.ctx.impostazioni
+        ordine = self._campi_in_ordine()
+        accesi = set(campi_scelti(imp.campi_listino))
+        k, v = card()
+        v.addLayout(titolo_card("Dati degli articoli", "lista", AMBRA))
+        v.addWidget(descrizione("Scegli quali dati del listino vedere e in che ordine: valgono per il Magazzino, la "
+                                "scheda dell'articolo, la ricerca nel preventivo e il PDF. Le frecce cambiano "
+                                "l'ordine. Le colonne in più dei listini che carichi (Marca, Modello…) compaiono qui "
+                                "da sole."))
+
+        def sposta(i, d):
+            o = list(ordine)
+            o.insert(i + d, o.pop(i))
+            self._salva_campi(o, accesi)
+
+        def accendi(chiave, si):
+            a = set(accesi)
+            if si:
+                a.add(chiave)
+            elif len(a) > 1:
+                a.discard(chiave)
+            else:
+                self.ctx.avvisa("Lascia almeno un dato acceso")
+            self._salva_campi(ordine, a)
+
+        def togli(chiave):
+            nome = nome_campo_listino(chiave)
+            if not conferma(self.ctx.finestra, f"Togliere «{nome}» dall'elenco?",
+                            "Torna da sola se la ritrovo in un listino che carichi. I dati degli articoli non cambiano.",
+                            si="Togli"):
+                return
+            imp.togli_colonna_listino(nome)
+            self._ordine_campi = [x for x in ordine if x != chiave]
+            self._rifai_campi()
+
+        for i, chiave in enumerate(ordine):
+            r = QHBoxLayout()
+            r.setSpacing(6)
+            su = mini("su", "Più su", lambda _=False, i=i: sposta(i, -1))
+            su.setEnabled(i > 0)
+            r.addWidget(su)
+            giu = mini("giu", "Più giù", lambda _=False, i=i: sposta(i, 1))
+            giu.setEnabled(i < len(ordine) - 1)
+            r.addWidget(giu)
+            c = QCheckBox(nome_campo_listino(chiave))
+            c.setChecked(chiave in accesi)
+            c.setStyleSheet(f"font-size:14px; font-weight:700; color:{NAVY if chiave in accesi else GRIGIO_500};")
+            c.toggled.connect(lambda si, x=chiave: accendi(x, si))
+            r.addWidget(c, 1)
+            if e_colonna(chiave):
+                r.addWidget(pilla("dal file", AMBRA_SCURO))
+                r.addWidget(mini("chiudi", "Togli dall'elenco", lambda _=False, x=chiave: togli(x), GRIGIO_500))
+            v.addLayout(r)
+        b = QHBoxLayout()
+
+        def di_serie():
+            imp.salva_campi_listino([])
+            self._ordine_campi = None
+            self._rifai_campi()
+        b.addWidget(pulsante("Torna a quelli di serie", di_serie, "ripristina", ""))
+        b.addStretch(1)
+        v.addLayout(b)
         return k
 
     def _altri_listini(self, v):

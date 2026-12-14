@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QLis
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from tkclienti import ACCENTO, ACCENTO_SCURO
+from tkclienti.campi_listino import campi_scelti
 from tkclienti.comuni import (ROSSO_CHIARO, VERDE, VERDE_SCURO, Campo, Pagina, apri_url, avatar, card,
                               casella_ricerca, codice_articolo, colonne, griglia_campi, info_riga, nota_ambra,
                               pilla_stato, scegli_data, titolo_card)
@@ -86,6 +87,16 @@ class PaginaPreventivo(Pagina):
             return None
         return pr[0], pr[1], self.ctx.archivio.cliente(pr[0].clienteId)
 
+    def _dettagli(self, righe):
+        """Sotto la descrizione di ogni riga i dati dell'articolo scelti nelle Impostazioni (Marca, Modello…)."""
+        from tkclienti.campi_listino import campi_scelti, dettagli_pdf_articolo
+        scelti = campi_scelti(self.ctx.impostazioni.campi_listino)
+        out = []
+        for r in righe:
+            a = self.ctx.archivio.articolo(r.articoloId) if r.articoloId else None
+            out.append(dettagli_pdf_articolo(a, scelti) if a is not None else "")
+        return out
+
     def pdf(self, cartella=None, percorso=None):
         """Crea il PDF (nella cartella temporanea se non si dice dove) e ne restituisce il percorso."""
         d = self._dati()
@@ -98,7 +109,7 @@ class PaginaPreventivo(Pagina):
         from tkclienti.pdf import crea_pdf, nome_file_pdf
         percorso = percorso or os.path.join(cartella or cartella_pdf(), nome_file_pdf(p, c))
         try:
-            return crea_pdf(p, c, righe, self.ctx.impostazioni.intestazione, percorso)
+            return crea_pdf(p, c, righe, self.ctx.impostazioni.intestazione, percorso, self._dettagli(righe))
         except Exception as e:  # noqa: BLE001
             self.ctx.scrivi_log(f"PDF: {e!r}")
             avviso(self.ctx.finestra, "PDF non creato: controlla che il file non sia aperto in un altro programma.",
@@ -160,7 +171,7 @@ class PaginaPreventivo(Pagina):
             return
         from tkclienti.pdf import stampa
         try:
-            if stampa(self.ctx.finestra, d[0], d[2], d[1], self.ctx.impostazioni.intestazione):
+            if stampa(self.ctx.finestra, d[0], d[2], d[1], self.ctx.impostazioni.intestazione, self._dettagli(d[1])):
                 self.ctx.avvisa("Preventivo mandato alla stampante")
         except Exception as e:  # noqa: BLE001
             self.ctx.scrivi_log(f"stampa: {e!r}")
@@ -711,9 +722,11 @@ def aggiungi_riga(ctx):
     def cerca():
         lista.clear()
         trovati = ctx.archivio.cerca_articoli(e.text(), limite=50)
+        from tkclienti.pagine_magazzino import testo_articolo
+        scelti = campi_scelti(ctx.impostazioni.campi_listino)
         for a in trovati:
-            giac = f"   ·   giac. {numero(a.giacenza)}" if a.giacenza != 0 else ""
-            it = QListWidgetItem(f"{a.codice}   ·   {euro(a.prezzo_vendita)}{giac}\n{a.descrizione}")
+            # i dati scelti nelle Impostazioni, nel loro ordine
+            it = QListWidgetItem(testo_articolo(a, scelti))
             it.setData(Qt.ItemDataRole.UserRole, a.id)
             lista.addItem(it)
         if trovati:

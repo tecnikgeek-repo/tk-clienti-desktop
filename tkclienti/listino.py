@@ -6,17 +6,44 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 
+from tkclienti.campi_cliente import Campo, leggi_campi, scrivi_campi
+from tkclienti.campi_listino import chiave_confronto, nome_colonna
 from tkclienti.formati import adesso, leggi_numero
 from tkclienti.json_android import double_java
 from tkclienti.modelli import ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo, da_altro_listino
 
 
 class LetturaListino:
-    def __init__(self, articoli, codici_visti, totali, errori):
+    def __init__(self, articoli, codici_visti, totali, errori, colonne=None):
         self.articoli = articoli  # da scrivere (id > 0 = aggiorna); quelli «manuali» sono già esclusi
         self.codici_visti = codici_visti  # tutti i codici del file (servono a togliere quelli spariti)
         self.totali = totali
         self.errori = errori
+        # le colonne in più del file (Marca, Modello…), nell'ordine del file: finiscono nei «campi» dell'articolo
+        self.colonne = colonne or []
+
+
+# colonne che non sono dati dell'articolo: «origine» la scrive il programma quando riscrive il file
+_NON_COLONNE = {"origine"}
+
+
+def _colonne_in_piu(titoli, usate):
+    """Le colonne in più: tutte quelle con un titolo che non sono già un dato fisso. Indice → nome."""
+    out, visti = {}, set()
+    for i, t in enumerate(titoli):
+        nome = nome_colonna(t)
+        if i in usate or not nome or nome.lower() in _NON_COLONNE:
+            continue
+        k = chiave_confronto(nome)
+        if k not in visti:
+            visti.add(k)
+            out[i] = nome
+    return out
+
+
+def _campi_riga(colonne, cella):
+    """Le colonne in più di una riga, in testo «Nome: valore» (le vuote non si scrivono)."""
+    return scrivi_campi([Campo(n, cella(i).strip()) for i, n in colonne.items() if cella(i).strip()])
 
 
 def leggi_listino(dati, nome_file, esistenti, origine=ORIGINE_LISTINO):
@@ -64,8 +91,8 @@ def _salta(e, origine):
     return e is not None and (e.origine == ORIGINE_MANUALE or (origine == ORIGINE_LISTINO and da_altro_listino(e.origine)))
 
 
-def _componi(codice, e, descrizione, listino, rivenditore, ean, pagina, giacenza, origine=ORIGINE_LISTINO):
-    return Articolo(
+def _componi(codice, e, descrizione, listino, rivenditore, ean, pagina, giacenza, origine=ORIGINE_LISTINO, campi=""):
+    return Articolo(campi=campi,
         id=e.id if e else 0, codice=codice, descrizione=descrizione, prezzoListino=listino,
         prezzoRivenditore=rivenditore, ean13=ean, pagina=pagina, giacenza=giacenza,
         unitaMisura=e.unitaMisura if e else "PZ", categoria=e.categoria if e else "", note=e.note if e else "",
@@ -145,7 +172,8 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
     if not righe:
         return LetturaListino([], set(), 0, ["Foglio vuoto"])
 
-    intestazione = [h.lower().strip() for h in righe[0]]
+    titoli = righe[0]
+    intestazione = [h.lower().strip() for h in titoli]
 
     def indice(nomi):
         for n in nomi:
@@ -162,6 +190,7 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
     i_gia = indice(["giacenza", "stock", "qta", "quantita"])
     if i_codice < 0:
         return LetturaListino([], set(), len(righe) - 1, ["Colonna 'codice' non trovata nell'intestazione"])
+    colonne = _colonne_in_piu(titoli, {i_codice, i_descr, i_listino, i_riv, i_ean, i_pag, i_gia})
 
     def cella(r, i):
         return "" if i < 0 or i >= len(r) else r[i]
@@ -185,8 +214,8 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
             cella(r, i_ean).strip() if i_ean >= 0 else (e.ean13 if e else ""),
             _intero(cella(r, i_pag)) if i_pag >= 0 else (e.pagina if e else None),
             _numero(cella(r, i_gia), e.giacenza if e else 0.0) if i_gia >= 0 else (e.giacenza if e else 0.0),
-            origine)
-    return LetturaListino(list(per_codice.values()), visti, len(righe) - 1, [])
+            origine, _campi_riga(colonne, lambda i, r=r: cella(r, i)))
+    return LetturaListino(list(per_codice.values()), visti, len(righe) - 1, [], list(colonne.values()))
 
 
 # ───────────────────────── CSV ─────────────────────────
@@ -218,7 +247,7 @@ def leggi_csv(dati, esistenti, origine=ORIGINE_LISTINO):
     if testo.startswith("﻿"):
         testo = testo[1:]
     errori, per_codice, visti = [], {}, set()
-    intestazione, totali = None, 0
+    intestazione, totali, colonne = None, 0, {}
     for n, grezza in enumerate(re.split(r"\r\n|\r|\n", testo)):
         riga = grezza.strip()
         if not riga:
@@ -226,6 +255,8 @@ def leggi_csv(dati, esistenti, origine=ORIGINE_LISTINO):
         campi = _campi_csv(riga, ";" if ";" in riga else ",")
         if intestazione is None:
             intestazione = [c.strip().lower() for c in campi]
+            colonne = _colonne_in_piu(campi, {intestazione.index(n) if n in intestazione else -1 for n in (
+                "codice", "descrizione", "prezzo_listino", "prezzo_rivenditore", "ean13", "pagina", "giacenza")})
             continue
         totali += 1
 
@@ -251,8 +282,9 @@ def leggi_csv(dati, esistenti, origine=ORIGINE_LISTINO):
             _numero(cella("prezzo_rivenditore"), e.prezzoRivenditore if e else 0.0),
             oppure(cella("ean13"), e.ean13 if e else ""),
             pagina if pagina is not None else (e.pagina if e else None),
-            _numero(cella("giacenza"), e.giacenza if e else 0.0), origine)
-    return LetturaListino(list(per_codice.values()), visti, totali, errori)
+            _numero(cella("giacenza"), e.giacenza if e else 0.0), origine,
+            _campi_riga(colonne, lambda i, campi=campi: campi[i] if i < len(campi) else ""))
+    return LetturaListino(list(per_codice.values()), visti, totali, errori, list(colonne.values()))
 
 
 # ───────────────────────── riscrittura Excel ─────────────────────────
@@ -295,11 +327,19 @@ def _foglio(articoli):
     def num(col, riga, v):
         b.append(f'<c r="{_lettera(col)}{riga}"><v>{int(v) if v == int(v) else double_java(v)}</v></c>')
 
+    # le colonne in più degli articoli (Marca, Modello…) dopo quelle fisse, nell'ordine in cui si incontrano
+    colonne, campi_di = {}, []
+    for a in articoli:
+        c = leggi_campi(a.campi)
+        campi_di.append(c)
+        for x in c:
+            colonne.setdefault(chiave_confronto(x.nome), x.nome)
+    fissi = ["codice", "descrizione", "prezzo_listino", "prezzo_rivenditore", "ean13", "pagina", "giacenza", "origine"]
     b.append('<row r="1">')
-    for i, t in enumerate(["codice", "descrizione", "prezzo_listino", "prezzo_rivenditore", "ean13", "pagina",
-                           "giacenza", "origine"]):
+    for i, t in enumerate(fissi + list(colonne.values())):
         testo(i, 1, t)
     b.append("</row>")
+    chiavi = list(colonne)
     for i, a in enumerate(articoli):
         r = i + 2
         b.append(f'<row r="{r}">')
@@ -314,6 +354,11 @@ def _foglio(articoli):
             testo(5, r, "")
         num(6, r, a.giacenza)
         testo(7, r, a.origine)
+        # Excel vuole le celle di una riga in ordine di colonna
+        celle = sorted(((chiavi.index(chiave_confronto(c.nome)), c.valore) for c in campi_di[i] if c.valore),
+                       key=lambda x: x[0])
+        for j, v in celle:
+            testo(len(fissi) + j, r, v)
         b.append("</row>")
     b.append("</sheetData></worksheet>")
     return "".join(b)
@@ -358,7 +403,7 @@ _STILI = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 
 def scrivi_xlsx(articoli):
     """File Excel del listino: codice | descrizione | prezzo_listino | prezzo_rivenditore | ean13 | pagina |
-    giacenza | origine"""
+    giacenza | origine, poi le colonne in più degli articoli (Marca, Modello…)"""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for nome, t in (("[Content_Types].xml", _TIPI), ("_rels/.rels", _REL_RADICE),
@@ -373,5 +418,7 @@ def hash_articoli(articoli):
     parti = []
     for a in articoli:
         parti.append(f"{a.codice}|{a.descrizione}|{double_java(a.prezzoListino)}|{double_java(a.prezzoRivenditore)}|"
-                     f"{a.ean13}|{'' if a.pagina is None else a.pagina}|{double_java(a.giacenza)}|{a.origine}\n")
+                     f"{a.ean13}|{'' if a.pagina is None else a.pagina}|{double_java(a.giacenza)}|{a.origine}"
+                     # le colonne in più solo se ci sono: per chi non le ha l'impronta resta quella di prima
+                     f"{'|' + a.campi if a.campi else ''}\n")
     return hashlib.sha256("".join(parti).encode("utf-8")).hexdigest()

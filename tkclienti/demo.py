@@ -116,6 +116,20 @@ def foto(app, win, base):
     passo(lambda: win.radici["impostazioni"].scroll.verticalScrollBar().setValue(10000), "impostazioni-sotto")
     passo(lambda: (win.sezione("home"), win.avvisa("Preventivo eliminato", ("Annulla", lambda: None))), "avviso")
 
+    def dati_scelti():
+        """Dati degli articoli scelti nelle Impostazioni: colonne in più del listino, nell'ordine deciso."""
+        x = a.articolo_per_codice("RUB-001")
+        x.campi = "Marca: Caleffi\nModello: Serie 500\nColore: giallo"
+        a.scrivi_listino([x])
+        win.impostazioni.aggiungi_colonne_listino(["Marca", "Modello", "Colore"])
+        win.impostazioni.salva_campi_listino(["codice", "prezzo", "col:Marca", "descrizione", "col:Modello"])
+        win.sezione("magazzino")
+        win.radici["magazzino"].aggiorna()
+    passo(dati_scelti, "magazzino-dati-scelti")
+    passo(lambda: win.apri_articolo(art.id), "articolo-dati-scelti")
+    passo(lambda: (win.sezione("impostazioni"), win.radici["impostazioni"].aggiorna(),
+                   win.radici["impostazioni"].scroll.verticalScrollBar().setValue(1100)), "impostazioni-dati-articoli")
+
     def pdf():
         from tkclienti.pdf import crea_pdf
         righe = a.preventivo_con_righe(prev.id)[1]

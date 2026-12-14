@@ -465,7 +465,8 @@ class SincroClienti:
             "app": _APP,
             "formato": _FORMATO,
             "clienti": [_senza(r, ("id",)) for r in clienti],
-            "articoli": [_senza(r, ("id",)) for r in articoli],
+            # «campi» (le colonne in più del listino) solo se ci sono: il file resta quello di prima per chi non le ha
+            "articoli": [_senza(r, ("id",) if r.get("campi") else ("id", "campi")) for r in articoli],
             "preventivi": [{**_senza(r, ("id", "clienteId")), "cliente": uid_cliente.get(r["clienteId"]),
                             "righe": righe.get(r["id"], [])} for r in q("SELECT * FROM preventivi ORDER BY uid")],
             "movimenti": [{**_senza(r, ("id", "articoloId")), "articolo": codice_art.get(r["articoloId"])}
