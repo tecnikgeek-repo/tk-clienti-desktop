@@ -93,6 +93,8 @@ class Campo(QWidget):
             self.e = QPlainTextEdit(testo)
             self.e.setObjectName("campolungo")
             self.e.setFixedHeight(28 + righe * 20)
+            # di suo una casella a più righe chiede tutto lo spazio che avanza: la card si stirava e restava un vuoto
+            self.e.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             self.e.setTabChangesFocus(True)
             if suggerimento:
                 self.e.setPlaceholderText(suggerimento)

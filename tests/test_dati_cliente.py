@@ -120,6 +120,25 @@ def prove_finestra(q, foto=None):
     ok(not hasattr(m, "editor"), "modulo del cliente senza vetture")
     m._salva()
     ok(len(leggi_mezzi(a.cliente(esistente).campi)) == 2, "le vetture restano dopo la modifica del cliente")
+    # Impostazioni: con la colonna di sinistra più lunga, il campo della nota in fondo al PDF non si stira
+    w.sezione("impostazioni")
+    from PySide6.QtWidgets import QWidget
+    pi = w._pagina_attuale() if hasattr(w, "_pagina_attuale") else w.radici["impostazioni"]
+    riempi = QWidget()
+    riempi.setFixedHeight(900)
+    pi.box_su.addWidget(riempi)
+    for _ in range(5):
+        q.processEvents()
+    cn = pi.campi["noteFooter"]
+    ok(cn.height() <= cn.sizeHint().height() + 4, f"nota in fondo al PDF senza vuoti ({cn.height()} px)")
+    if foto:
+        from PySide6.QtCore import QPoint
+        from PySide6.QtWidgets import QScrollArea
+        for s in w.findChildren(QScrollArea):
+            if s.isAncestorOf(cn):
+                s.verticalScrollBar().setValue(cn.mapTo(s.widget(), QPoint(0, 0)).y() - 350)
+        q.processEvents()
+        w.grab().save(foto.replace(".png", "-impostazioni.png"))
     if foto:
         w.sezione("home")
         q.processEvents()
