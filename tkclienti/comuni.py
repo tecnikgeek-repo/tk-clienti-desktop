@@ -62,7 +62,8 @@ def avatar(nome, lato=42):
     l = QLabel(iniziali)
     l.setFixedSize(lato, lato)
     l.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    l.setStyleSheet(f"background:{colore}; color:#fff; border-radius:{int(lato * .33)}px; font-weight:800; "
+    q = QColor(colore)
+    l.setStyleSheet(f"background:rgba({q.red()},{q.green()},{q.blue()},30); color:{colore}; border-radius:{int(lato * .33)}px; font-weight:800; "
                     f"font-size:{int(lato * .36)}px;")
     return l
 

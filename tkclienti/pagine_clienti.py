@@ -3,13 +3,14 @@ elenco con ricerca, scheda (riepilogo, contatti, anagrafica, storico preventivi)
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
 
 from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.comuni import (AMBRA, VERDE, Campo, Pagina, apri_url, avatar, card, casella_ricerca, colonne,
                               griglia_campi, info_riga, pilla, pilla_stato, titolo_card, titolo_sezione)
 from tkclienti.formati import MESI, data, euro, euro_tondo, leggi_numero, per_campo, percentuale
-from tkclienti.grafica import GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic, pulsante
+from tkclienti.grafica import (GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, Barre, StatoVuoto, avviso, conferma, ic, pulsante,
+                               riepilogo)
 from tkclienti.modelli import Cliente
 
 
@@ -21,7 +22,7 @@ def riga_preventivo(ctx, p, mostra_cliente=True):
     box = QLabel()
     box.setFixedSize(42, 42)
     box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    box.setStyleSheet("background:#dbeafe; border-radius:14px;")
+    box.setStyleSheet("background:rgba(37,99,235,.11); border-radius:13px;")
     box.setPixmap(ic("preventivo", ACCENTO_SCURO, 20).pixmap(20, 20))
     h.addWidget(box)
     col = QVBoxLayout()
@@ -41,7 +42,7 @@ def riga_preventivo(ctx, p, mostra_cliente=True):
     col.addWidget(s)
     h.addLayout(col, 1)
     tot = QLabel(euro(p.totale))
-    tot.setStyleSheet(f"color:{ACCENTO_SCURO}; font-size:14.5px; font-weight:800;")
+    tot.setStyleSheet(f"color:{NAVY}; font-size:14.5px; font-weight:800;")
     h.addWidget(tot)
     v.addLayout(h)
     c.clic.connect(lambda pid=p.id: ctx.apri_preventivo(pid))
@@ -56,6 +57,7 @@ class PaginaHome(Pagina):
         self.l_sotto.setText("Clienti, listino e preventivi")
         self.b_cifre = pulsante("", self._cifre, "occhio", "")
         self.azioni.addWidget(self.b_cifre)
+        self.azioni.addWidget(pulsante("Nuovo articolo", lambda: ctx.apri_articolo(0), "articolo+"))
 
     def _cifre(self):
         imp = self.ctx.impostazioni
@@ -82,61 +84,15 @@ class PaginaHome(Pagina):
         def cifra(v):
             return "••••• €" if nascoste else euro_tondo(v)
 
-        # riquadro navy con le cifre (come la testata del telefono)
-        box = QWidget(objectName="kpi")
-        box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        box.setStyleSheet("QWidget#kpi { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #0f172a,"
-                          "stop:.6 #1e293b,stop:1 #334155); border-radius:16px; }")
-        bv = QHBoxLayout(box)
-        bv.setContentsMargins(22, 18, 22, 18)
-        bv.setSpacing(16)
-        sx = QVBoxLayout()
-        sx.setSpacing(2)
-        l = QLabel("PREVENTIVI DEL MESE")
-        l.setStyleSheet(f"color:{GRIGIO_300}; font-size:11.5px; font-weight:800; letter-spacing:1px;")
-        sx.addWidget(l)
-        g = QLabel(cifra(sum(p.totale for p in mese)))
-        g.setStyleSheet("color:#fff; font-size:36px; font-weight:800;")
-        sx.addWidget(g)
         n = len(mese)
-        s = QLabel(f"{n} {'preventivo' if n == 1 else 'preventivi'} a {MESI[ora.month - 1]}")
-        s.setStyleSheet(f"color:{GRIGIO_300}; font-size:12.5px; font-weight:600;")
-        sx.addWidget(s)
-        bv.addLayout(sx, 1)
-        for valore, testo, f in ((cifra(sum(p.totale for p in anno)), f"Anno {ora.year} · {len(anno)}", None),
-                                 (str(len(a.clienti)), "Clienti", lambda: self.ctx.sezione("clienti")),
-                                 (str(a.n_articoli), "Articoli", lambda: self.ctx.sezione("magazzino"))):
-            k = QPushButton()
-            k.setCursor(Qt.CursorShape.PointingHandCursor if f else Qt.CursorShape.ArrowCursor)
-            k.setStyleSheet("QPushButton { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.10);"
-                            " border-radius:14px; min-width:150px; min-height:70px; text-align:left; padding:0 16px; }"
-                            "QPushButton:hover { background:rgba(255,255,255,.14); }")
-            kv = QVBoxLayout(k)
-            kv.setContentsMargins(16, 10, 16, 10)
-            kv.setSpacing(0)
-            x = QLabel(valore)
-            x.setStyleSheet("color:#fff; font-size:19px; font-weight:800; background:transparent;")
-            kv.addWidget(x)
-            y = QLabel(testo)
-            y.setStyleSheet(f"color:{GRIGIO_300}; font-size:11.5px; font-weight:600; background:transparent;")
-            kv.addWidget(y)
-            if f:
-                k.clicked.connect(f)
-            bv.addWidget(k)
-        self.corpo.addWidget(box)
-
-        rapide = QHBoxLayout()
-        rapide.setSpacing(12)
-        for testo, icona, colore, f in (("Nuovo cliente", "persona+", ACCENTO, lambda: self.ctx.modifica_cliente()),
-                                        ("Nuovo preventivo", "preventivo+", VERDE, lambda: self.ctx.nuovo_preventivo()),
-                                        ("Nuovo articolo", "articolo+", AMBRA, lambda: self.ctx.apri_articolo(0))):
-            b = pulsante("  " + testo, f, icona, "", "#ffffff")
-            b.setIconSize(b.iconSize() * 1.25)
-            b.setStyleSheet(f"QPushButton {{ background:{colore}; border:0; border-radius:16px; color:#fff; "
-                            f"font-size:14px; font-weight:800; min-height:58px; }} QPushButton:hover {{ "
-                            f"background:{colore}; border:2px solid rgba(15,23,42,.18); }}")
-            rapide.addWidget(b, 1)
-        self.corpo.addLayout(rapide)
+        mesi = [sum(p.totale for p in anno if datetime.fromtimestamp(p.data / 1000).month == m) for m in range(1, 13)]
+        self.corpo.addWidget(riepilogo(
+            [("Preventivi del mese", cifra(sum(p.totale for p in mese)),
+              f"{n} {'preventivo' if n == 1 else 'preventivi'} a {MESI[ora.month - 1]}", None),
+             (f"Anno {ora.year}", cifra(sum(p.totale for p in anno)), f"{len(anno)} in tutto", None),
+             ("Clienti", len(a.clienti), "in anagrafica", lambda: self.ctx.sezione("clienti")),
+             ("Articoli", a.n_articoli, "a listino", lambda: self.ctx.sezione("magazzino"))],
+            Barre(f"Preventivi {ora.year}", list(zip("GFMAMGLASOND", mesi)), ora.month - 1)))
 
         w, (c1, c2) = colonne(1, 1)
         for icona, colore, titolo, sotto, k in (
