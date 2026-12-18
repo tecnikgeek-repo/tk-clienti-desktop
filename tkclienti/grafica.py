@@ -654,7 +654,7 @@ def chiedi_testo(parent, titolo, iniziale="", etichetta_campo="", password=False
 
 def scegli(parent, titolo, voci, attuale=None):
     """Elenco di scelte come il foglio dal basso del telefono: voci = [(valore, icona, testo)]."""
-    d = TkDialog(parent, 400 if max((len(v[2]) for v in voci), default=0) < 36 else 500)  # mai testi tagliati
+    d = TkDialog(parent, 400 if max((len(v[2]) for v in voci), default=0) < 28 else 530)  # mai testi tagliati
     d.testa(None, titolo)
     esito = {"v": None}
     for valore, icona, testo in voci:

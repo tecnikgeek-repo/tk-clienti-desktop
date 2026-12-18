@@ -1109,6 +1109,10 @@ def main():
     argv = sys.argv[1:]
     if "--update-test" in argv:
         sys.exit(cli_update_test(argv))
+    if "--prova-store" in argv:
+        from tkclienti.prova_store import run as prova_store
+        i = argv.index("--prova-store")
+        prova_store(argv[i + 1], argv[i + 2])
     selftest = argv[argv.index("--selftest") + 1] if "--selftest" in argv else ""
     if selftest:
         import tempfile
