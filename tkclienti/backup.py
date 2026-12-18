@@ -6,6 +6,7 @@ import json
 from tkclienti.archivio import Avviso
 from tkclienti.json_android import json_android
 from tkclienti.modelli import Cliente, Intestazione, Movimento, Preventivo, RigaPreventivo
+from tkclienti.lingua import T
 
 VERSIONE_BACKUP = 1
 
@@ -54,9 +55,9 @@ def _radice(byte):
     try:
         j = json.loads(testo)
     except ValueError:
-        raise Avviso("Il file non è un file di tk-clienti") from None
+        raise Avviso(T("Il file non è un file di tk-clienti")) from None
     if not isinstance(j, dict):
-        raise Avviso("Il file non è un file di tk-clienti")
+        raise Avviso(T("Il file non è un file di tk-clienti"))
     return j
 
 
@@ -69,9 +70,9 @@ def leggi_file_clienti(byte):
     j = _radice(byte)
     versione = j.get("version") if isinstance(j.get("version"), (int, float)) else 0
     if versione > VERSIONE_BACKUP:
-        raise Avviso(f"Versione del file ({int(versione)}) non supportata: aggiorna tk-clienti")
+        raise Avviso(T("Versione del file ({0}) non supportata: aggiorna tk-clienti", int(versione)))
     if not isinstance(j.get("clienti"), list):
-        raise Avviso("Nel file non ci sono clienti: forse hai scelto il file dei preventivi?")
+        raise Avviso(T("Nel file non ci sono clienti: forse hai scelto il file dei preventivi?"))
     it = j.get("intestazione")
     return ([Cliente.da_riga(c) for c in _lista(j["clienti"])],
             Intestazione.da_json(it) if isinstance(it, dict) else None)
@@ -81,7 +82,7 @@ def leggi_file_preventivi(byte):
     """(preventivi, righe, movimenti)"""
     j = _radice(byte)
     if not isinstance(j.get("preventivi"), list):
-        raise Avviso("Nel file non ci sono preventivi: forse hai scelto il file dei clienti?")
+        raise Avviso(T("Nel file non ci sono preventivi: forse hai scelto il file dei clienti?"))
     return ([Preventivo.da_riga(x) for x in _lista(j["preventivi"])],
             [RigaPreventivo.da_riga(x) for x in _lista(j.get("righe_preventivo"))],
             [Movimento.da_riga(x) for x in _lista(j.get("movimenti"))])

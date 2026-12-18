@@ -7,6 +7,7 @@ from datetime import datetime
 
 from tkclienti.formati import adesso, nuovo_uid
 from tkclienti.modelli import (ORIGINE_LISTINO, PREFISSO_LISTINO, Articolo, Cliente, Movimento, Preventivo, RigaPreventivo)
+from tkclienti.lingua import T
 
 NOME_DATABASE = "tk_clienti.db"
 VERSIONE_DATABASE = 7
@@ -214,8 +215,8 @@ class Archivio:
     def nome_cliente(self, id_):
         c = self.cliente(id_)
         if c is None:
-            return "Cliente eliminato"
-        return c.nominativo or "(senza nome)"
+            return T("Cliente eliminato")
+        return c.nominativo or T("(senza nome)")
 
     # ───────────────────────── clienti ─────────────────────────
     def salva_cliente(self, c):
@@ -500,8 +501,8 @@ class Archivio:
         id_clienti = {int(r["id"]) for r in self._query("SELECT id FROM clienti")}
         senza = sum(1 for p in prev if p.clienteId not in id_clienti)
         if senza:
-            raise Avviso(f"Nel file ci sono {senza} preventivi di clienti che non sono nel computer: "
-                         "scarica prima il file dei clienti")
+            raise Avviso(T("Nel file ci sono {0} preventivi di clienti che non sono nel computer: scarica "
+                           "prima il file dei clienti", senza))
         id_articoli = {int(r["id"]) for r in self._query("SELECT id FROM articoli")}
         id_prev = {p.id for p in prev}
 

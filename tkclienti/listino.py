@@ -11,6 +11,7 @@ from tkclienti.campi_listino import chiave_confronto, nome_colonna
 from tkclienti.formati import adesso, leggi_numero
 from tkclienti.json_android import double_java
 from tkclienti.modelli import ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo, da_altro_listino
+from tkclienti.lingua import T
 
 
 class LetturaListino:
@@ -54,7 +55,7 @@ def leggi_listino(dati, nome_file, esistenti, origine=ORIGINE_LISTINO):
         return leggi_xlsx(dati, esistenti, origine)
     if nome.endswith(".csv"):
         return leggi_csv(dati, esistenti, origine)
-    return LetturaListino([], set(), 0, ["Estensione non riconosciuta (serve .xlsx o .csv)"])
+    return LetturaListino([], set(), 0, [T("Estensione non riconosciuta (serve .xlsx o .csv)")])
 
 
 def _double(t):
@@ -138,7 +139,7 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
                     condivise.append(_testi(si))
         foglio = testo("xl/worksheets/sheet1.xml")
         if foglio is None:
-            return LetturaListino([], set(), 0, ["File XLSX non valido: foglio principale non trovato"])
+            return LetturaListino([], set(), 0, [T("File XLSX non valido: foglio principale non trovato")])
         righe = []
         for row in ET.fromstring(foglio).iter():
             if _locale(row.tag) != "row":
@@ -168,9 +169,9 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
                     riga.append(valore)
             righe.append(riga)
     except Exception:  # noqa: BLE001
-        return LetturaListino([], set(), 0, ["Il foglio di calcolo non si legge: controlla che sia un file .xlsx"])
+        return LetturaListino([], set(), 0, [T("Il foglio di calcolo non si legge: controlla che sia un file .xlsx")])
     if not righe:
-        return LetturaListino([], set(), 0, ["Foglio vuoto"])
+        return LetturaListino([], set(), 0, [T("Foglio vuoto")])
 
     titoli = righe[0]
     intestazione = [h.lower().strip() for h in titoli]
@@ -189,7 +190,7 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
     i_pag = indice(["pagina", "pagina_catalogo", "pagina catalogo", "pag."])
     i_gia = indice(["giacenza", "stock", "qta", "quantita"])
     if i_codice < 0:
-        return LetturaListino([], set(), len(righe) - 1, ["Colonna 'codice' non trovata nell'intestazione"])
+        return LetturaListino([], set(), len(righe) - 1, [T("Colonna 'codice' non trovata nell'intestazione")])
     colonne = _colonne_in_piu(titoli, {i_codice, i_descr, i_listino, i_riv, i_ean, i_pag, i_gia})
 
     def cella(r, i):
@@ -266,7 +267,7 @@ def leggi_csv(dati, esistenti, origine=ORIGINE_LISTINO):
 
         codice = cella("codice").strip()
         if not codice:
-            errori.append(f"Riga {n + 1}: codice mancante")
+            errori.append(T("Riga {0}: codice mancante", n + 1))
             continue
         visti.add(codice)
         e = esistenti.get(codice)

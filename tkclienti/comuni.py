@@ -12,6 +12,7 @@ from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_400, GRIGIO_500, N
                                etichetta, ic, mini, ombra, pulsante)
 from tkclienti.grafica import (Pagina, apri_url, card, casella_ricerca, colonne, info_riga, svuota,  # noqa: F401
                                titolo_card, titolo_sezione)
+from tkclienti.lingua import T
 
 VERDE = "#16a34a"
 VERDE_SCURO = "#15803d"
@@ -205,7 +206,7 @@ def scegli_data(parent, ms_iniziale):
     """Calendario in una finestra TK; restituisce QDate o None."""
     from datetime import datetime
     d = TkDialog(parent, 400)
-    d.testa(None, "Data del preventivo")
+    d.testa(None, T("Data del preventivo"))
     cal = CalendarioTk()
     dt = datetime.fromtimestamp(ms_iniziale / 1000)
     cal.setSelectedDate(QDate(dt.year, dt.month, dt.day))
@@ -221,7 +222,7 @@ def scegli_data(parent, ms_iniziale):
         o = QDate.currentDate()
         cal.setSelectedDate(o)
         cal.setCurrentPage(o.year(), o.month())
-    d.pulsanti([("Oggi", "ghost", oggi), ("Annulla", "ghost", d.reject), ("Scegli", "accento", ok)])
+    d.pulsanti([(T("Oggi"), "ghost", oggi), (T("Annulla"), "ghost", d.reject), (T("Scegli"), "accento", ok)])
     d.exec()
     return esito["v"]
 

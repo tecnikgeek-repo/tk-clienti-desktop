@@ -12,13 +12,14 @@ from PySide6.QtGui import (QColor, QFont, QFontDatabase, QFontMetricsF, QPageLay
 
 from tkclienti.formati import arrotonda, data_lunga, euro, numero
 from tkclienti.util import APP_ROOT
+from tkclienti.lingua import T
 
 
 def nome_file_pdf(p, c):
     """«Preventivo_2026-007_Rossi.pdf»"""
     chi = (c.nome if not c.cognome.strip() else c.cognome).strip().replace(" ", "_")
     pulito = re.sub(r'[\\/:*?"<>|]', "", chi)
-    return f"Preventivo_{p.numero.replace('/', '-')}_{pulito}.pdf"
+    return T("Preventivo_{0}_{1}.pdf", p.numero.replace('/', '-'), pulito)
 
 
 PAG_W, PAG_H = 595.0, 842.0
@@ -233,7 +234,7 @@ def crea_pdf(p, c, righe, it, percorso, dettagli=None):
     w.setResolution(1200)
     w.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
                                 QMarginsF(0, 0, 0, 0)))
-    w.setTitle(f"Preventivo {p.numero}")
+    w.setTitle(T("Preventivo {0}", p.numero))
     w.setCreator("tk-clienti")
     disegna(w, p, c, righe, it, w.newPage, dettagli)
     return percorso
@@ -245,9 +246,9 @@ def stampa(parent, p, c, righe, it, dettagli=None):
     pr = QPrinter(QPrinter.PrinterMode.HighResolution)
     pr.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
     pr.setFullPage(True)
-    pr.setDocName(f"Preventivo {p.numero}")
+    pr.setDocName(T("Preventivo {0}", p.numero))
     d = QPrintDialog(pr, parent)
-    d.setWindowTitle("Stampa il preventivo")
+    d.setWindowTitle(T("Stampa il preventivo"))
     if d.exec() != QPrintDialog.DialogCode.Accepted:
         return False
     disegna(pr, p, c, righe, it, pr.newPage, dettagli)
@@ -257,23 +258,23 @@ def stampa(parent, p, c, righe, it, dettagli=None):
 def _testata(t, it, p, ridotta):
     banda = 80.0  # la riga blu sta sotto «N° …» anche nelle pagine seguenti
     t.logo(MARG_X, MARG_SU, 28)
-    t.testo(it.ragioneSociale if it.ragioneSociale.strip() else "La tua attività", MARG_X + 38, MARG_SU + 13, 13,
+    t.testo(it.ragioneSociale if it.ragioneSociale.strip() else T("La tua attività"), MARG_X + 38, MARG_SU + 13, 13,
             bold=True, spaziatura=.02)
     if not ridotta:
         info = " · ".join(s for s in (it.indirizzo, f"{it.cap} {it.citta} {it.provincia}".strip(),
                                       f"T {it.telefono}" if it.telefono.strip() else "", it.email) if s.strip())
         t.testo(info, MARG_X + 38, MARG_SU + 26, 9, colore=TESTO2)
         if it.piva.strip():
-            t.testo(f"P.IVA {it.piva}", MARG_X + 38, MARG_SU + 38, 9, colore=TESTO2)
-    t.testo("PREVENTIVO", PAG_W - MARG_X, MARG_SU + 16, 22, bold=True, colore=NAVY, a="dx", spaziatura=.08)
+            t.testo(T("P.IVA {0}", it.piva), MARG_X + 38, MARG_SU + 38, 9, colore=TESTO2)
+    t.testo(T("PREVENTIVO"), PAG_W - MARG_X, MARG_SU + 16, 22, bold=True, colore=NAVY, a="dx", spaziatura=.08)
     t.testo(f"N° {p.numero}", PAG_W - MARG_X, MARG_SU + 34, 13, bold=True, colore=ACCENTO, a="dx")
     t.linea(MARG_X, banda, PAG_W - MARG_X, banda, 2, ACCENTO)
     if ridotta:
         return banda + 16
     base = banda + 26
-    _blocchetto(t, MARG_X, base, "DATA EMISSIONE", data_lunga(p.data))
-    _blocchetto(t, MARG_X + 170, base, "VALIDITÀ", f"{p.validita} giorni")
-    _blocchetto(t, MARG_X + 340, base, "TOTALE", euro(p.totale), accento=True)
+    _blocchetto(t, MARG_X, base, T("DATA EMISSIONE"), data_lunga(p.data))
+    _blocchetto(t, MARG_X + 170, base, T("VALIDITÀ"), T("{0} giorni", p.validita))
+    _blocchetto(t, MARG_X + 340, base, T("TOTALE"), euro(p.totale), accento=True)
     return base + 46
 
 
@@ -288,11 +289,11 @@ def _destinatario(t, y0, c):
     t.rett_tondo(MARG_X, y0, CONT_W, h, 8, BORDO, pieno=False)
     t.rett(MARG_X, y0, 3, h, ACCENTO)
     x = MARG_X + 16
-    t.testo("DESTINATARIO", x, y0 + 16, 8.5, bold=True, colore=ACCENTO, spaziatura=.15)
-    t.testo(c.nominativo or "(senza nome)", x, y0 + 34, 15, bold=True, spaziatura=-.01)
+    t.testo(T("DESTINATARIO"), x, y0 + 16, 8.5, bold=True, colore=ACCENTO, spaziatura=.15)
+    t.testo(c.nominativo or T("(senza nome)"), x, y0 + 34, 15, bold=True, spaziatura=-.01)
     r = y0 + 50
     for riga in (c.indirizzo_completo,
-                 " · ".join(s for s in (f"P.IVA {c.piva}" if c.piva.strip() else "",
+                 " · ".join(s for s in (T("P.IVA {0}", c.piva) if c.piva.strip() else "",
                                         f"CF {c.codiceFiscale}" if c.codiceFiscale.strip() else "") if s),
                  " · ".join(s for s in (c.telefono, c.email) if s.strip())):
         if not riga.strip():
@@ -307,12 +308,12 @@ def _intestazione_tabella(t, y0):
 
     def titolo(s, x, dx=True):
         t.testo(s, x, y0 + 14, 8.5, bold=True, colore=NAVY, a="dx" if dx else "sx", spaziatura=.12)
-    titolo("CODICE", COL1, dx=False)
-    titolo("DESCRIZIONE", COL2, dx=False)
+    titolo(T("CODICE"), COL1, dx=False)
+    titolo(T("DESCRIZIONE"), COL2, dx=False)
     titolo("Q.TÀ", COL3)
-    titolo("PREZZO", COL4)
+    titolo(T("PREZZO"), COL4)
     titolo("SC%", COL5)
-    titolo("TOTALE", COL6)
+    titolo(T("TOTALE"), COL6)
     t.linea(MARG_X, y0 + h, MARG_X + CONT_W, y0 + h, 1.5, ACCENTO)
     return y0 + h
 
@@ -344,25 +345,25 @@ def _totali(t, y0, p, righe):
     def voce(etichetta, valore):
         t.testo(etichetta, x, y[0], 10, colore=TESTO2)
         t.testo(valore, x + larg, y[0], 10, bold=True, a="dx")
-    voce("Imponibile", euro(p.totaleImponibile))
+    voce(T("Imponibile"), euro(p.totaleImponibile))
     y[0] += 18
     if p.scontoGlobale > 0:
         lordo = sum((r.totale_riga for r in righe), 0.0)
-        voce(f"Sconto {numero(p.scontoGlobale)}%", f"- {euro(lordo - p.totaleImponibile)}")
+        voce(T("Sconto {0}%", numero(p.scontoGlobale)), f"- {euro(lordo - p.totaleImponibile)}")
         y[0] += 18
-    voce(f"IVA {_intero(p.ivaPercentuale)}%", euro(p.totaleIva))
+    voce(T("IVA {0}%", _intero(p.ivaPercentuale)), euro(p.totaleIva))
     y[0] += 14
     t.linea(x, y[0], x + larg, y[0], 1, BORDO)
     y[0] += 18
     h_tot = 48.0
     t.rett_tondo(x, y[0], larg, h_tot, 6, ACCENTO, pieno=False, spessore=1.5)
-    t.testo("IMPORTO TOTALE", x + 14, y[0] + 16, 9, bold=True, colore=ACCENTO, spaziatura=.2)
+    t.testo(T("IMPORTO TOTALE"), x + 14, y[0] + 16, 9, bold=True, colore=ACCENTO, spaziatura=.2)
     t.testo(euro(p.totale), x + larg - 14, y[0] + 38, 20, bold=True, colore=NAVY, a="dx")
     return y[0] + h_tot + 8
 
 
 def _note(t, y0, note):
-    t.testo("NOTE", MARG_X, y0, 8.5, bold=True, colore=ACCENTO, spaziatura=.15)
+    t.testo(T("NOTE"), MARG_X, y0, 8.5, bold=True, colore=ACCENTO, spaziatura=.15)
     y = y0 + 14
     for l in _a_capo(note, 95):
         t.testo(l, MARG_X, y, 10, colore=TESTO2)
@@ -373,8 +374,8 @@ def _note(t, y0, note):
 def _pagamento(t, y0, it):
     if not it.iban.strip():
         return
-    t.testo("PAGAMENTO", MARG_X, y0, 8.5, bold=True, colore=ACCENTO, spaziatura=.15)
-    t.testo(f"Bonifico bancario · IBAN {it.iban}", MARG_X, y0 + 14, 10, colore=TESTO2)
+    t.testo(T("PAGAMENTO"), MARG_X, y0, 8.5, bold=True, colore=ACCENTO, spaziatura=.15)
+    t.testo(T("Bonifico bancario · IBAN {0}", it.iban), MARG_X, y0 + 14, 10, colore=TESTO2)
 
 
 def _piede(t, pagina, totale, it):
@@ -382,8 +383,8 @@ def _piede(t, pagina, totale, it):
     parti = " · ".join(s for s in (
         it.ragioneSociale,
         " – ".join(s for s in (it.indirizzo, f"{it.cap} {it.citta} {it.provincia}".strip()) if s.strip()),
-        f"P.IVA {it.piva}" if it.piva.strip() else "") if s.strip())
+        T("P.IVA {0}", it.piva) if it.piva.strip() else "") if s.strip())
     t.testo(parti, PAG_W / 2, PAG_H - 22, 8.5, colore=TENUE, a="centro")
     t.testo(it.noteFooter, PAG_W / 2, PAG_H - 10, 8.5, colore=TENUE, a="centro")
-    t.testo(f"PAG. {pagina} / {totale}", PAG_W - MARG_X, PAG_H - 22, 8, bold=True, colore=TENUE, a="dx",
+    t.testo(T("PAG. {0} / {1}", pagina, totale), PAG_W - MARG_X, PAG_H - 22, 8, bold=True, colore=TENUE, a="dx",
             spaziatura=.1)

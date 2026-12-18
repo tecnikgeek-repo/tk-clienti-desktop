@@ -16,6 +16,7 @@ from tkclienti.grafica import GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic
 from tkclienti.modelli import (ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo, da_altro_listino, da_listino,
                                nome_altro_listino)
 from tkclienti.util import cartella_documenti_utente
+from tkclienti.lingua import T
 
 PAGINA = 150
 
@@ -33,9 +34,9 @@ def parti_articolo(a, scelti):
 
 
 def _corto_testo(a, k, v):
-    return {"codice": a.codice, "prezzo": euro(a.prezzo_vendita), "prezzo_listino": f"Listino {euro(a.prezzoListino)}",
-            "prezzo_rivenditore": f"Riv. {euro(a.prezzoRivenditore)}", "giacenza": f"giac. {numero(a.giacenza)}",
-            "pagina": f"Pag. {a.pagina}", "ean13": f"EAN {a.ean13}"}.get(k, v)
+    return {"codice": a.codice, "prezzo": euro(a.prezzo_vendita), "prezzo_listino": T("Listino {0}", euro(a.prezzoListino)),
+            "prezzo_rivenditore": T("Riv. {0}", euro(a.prezzoRivenditore)), "giacenza": T("giac. {0}", numero(a.giacenza)),
+            "pagina": T("Pag. {0}", a.pagina), "ean13": T("EAN {0}", a.ean13)}.get(k, v)
 
 
 def testo_articolo(a, scelti):
@@ -48,14 +49,14 @@ def testo_articolo(a, scelti):
 
 class PaginaMagazzino(Pagina):
     def __init__(self, ctx):
-        super().__init__(ctx, "Magazzino")
+        super().__init__(ctx, T("Magazzino"))
         self.cerca = ""
         self.limite = PAGINA
         self.pieno = False
-        self.azioni.addWidget(pulsante("Importa CSV o Excel", self._importa, "scarica", ""))
-        self.azioni.addWidget(pulsante("Nuovo articolo", lambda: ctx.apri_articolo(0), "articolo+", "accento",
+        self.azioni.addWidget(pulsante(T("Importa CSV o Excel"), self._importa, "scarica", ""))
+        self.azioni.addWidget(pulsante(T("Nuovo articolo"), lambda: ctx.apri_articolo(0), "articolo+", "accento",
                                        "#ffffff"))
-        self.ricerca = casella_ricerca("Cerca per codice, descrizione, EAN…", self._cambia, ritardo=220)
+        self.ricerca = casella_ricerca(T("Cerca per codice, descrizione, EAN…"), self._cambia, ritardo=220)
         self.sopra.addWidget(self.ricerca)
         self.scroll.verticalScrollBar().valueChanged.connect(self._scorre)
 
@@ -78,8 +79,8 @@ class PaginaMagazzino(Pagina):
     def _importa(self):
         """CSV o Excel scelto al volo (senza collegarlo): aggiorna o aggiunge gli articoli."""
         dove = self.ctx.impostazioni.value("cartella_import", "") or cartella_documenti_utente()
-        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, "Importa un listino", dove,
-                                                  "Listino (*.csv *.xlsx);;Tutti i file (*)")
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, T("Importa un listino"), dove,
+                                                  T("Listino (*.csv *.xlsx);;Tutti i file (*)"))
         if not percorso:
             return
         self.ctx.impostazioni.setValue("cartella_import", os.path.dirname(percorso))
@@ -93,22 +94,22 @@ class PaginaMagazzino(Pagina):
             return self.ctx.sincronia.importa_altro_listino(dati, lettura, os.path.splitext(nome)[0])
 
         def fatto(e):
-            avviso(self.ctx.finestra, e.messaggio, "Importazione completata" if e.ok else "Importazione con avvisi",
+            avviso(self.ctx.finestra, e.messaggio, T("Importazione completata") if e.ok else T("Importazione con avvisi"),
                    "ok" if e.ok else "avviso")
             self.aggiorna()
-        self.ctx.lavoro(lavoro, fatto, "Importo il listino")
+        self.ctx.lavoro(lavoro, fatto, T("Importo il listino"))
 
     def riempi(self):
         a = self.ctx.archivio
         articoli = a.cerca_articoli(self.cerca, limite=self.limite)
         self.pieno = len(articoli) >= self.limite
-        self.l_sotto.setText(f"{a.n_articoli} articoli" if not self.cerca.strip() else
-                             f"{len(articoli)}{'+' if self.pieno else ''} risultati")
+        self.l_sotto.setText(T("{0} articoli", a.n_articoli) if not self.cerca.strip() else
+                             T("{0}{1} risultati", len(articoli), '+' if self.pieno else ''))
         if not articoli:
             self.corpo.addWidget(
-                StatoVuoto("magazzino", "Nessun articolo", "Collega il file del listino nelle Impostazioni per "
-                                                           "caricare i prodotti, o importa un CSV/Excel")
-                if not self.cerca.strip() else StatoVuoto("cerca", "Nessun risultato", "Prova un altro codice o parola"))
+                StatoVuoto("magazzino", T("Nessun articolo"), T("Collega il file del listino nelle Impostazioni per "
+                                                           "caricare i prodotti, o importa un CSV/Excel"))
+                if not self.cerca.strip() else StatoVuoto("cerca", T("Nessun risultato"), T("Prova un altro codice o parola")))
             return
         w, cols = colonne(1, 1)
         for i, x in enumerate(articoli):
@@ -134,7 +135,7 @@ class PaginaMagazzino(Pagina):
                 h.addWidget(p)
         h.addStretch(1)
         if x.origine == ORIGINE_MANUALE:
-            h.addWidget(pilla("a mano", AMBRA))
+            h.addWidget(pilla(T("a mano"), AMBRA))
         elif da_altro_listino(x.origine):
             h.addWidget(pilla(nome_altro_listino(x.origine)[:28], AMBRA_SCURO))
         if h.count() > 1:
@@ -159,24 +160,24 @@ class PaginaMagazzino(Pagina):
 class PaginaArticolo(Pagina):
     def __init__(self, ctx, aid=0):
         self.nuovo = aid == 0
-        super().__init__(ctx, "Nuovo articolo", indietro=True)
+        super().__init__(ctx, T("Nuovo articolo"), indietro=True)
         self.a = (ctx.archivio.articolo(aid) if aid else None) or Articolo()
         a = self.a
         if not self.nuovo:
             self.l_titolo.setText(a.codice)
             self.l_sotto.setText(a.descrizione)
-            self.azioni.addWidget(pulsante("Elimina", self._elimina, "cestino", "", ROSSO))
-        self.azioni.addWidget(pulsante("Salva", self._salva, "spunta", "accento", "#ffffff"))
-        self.codice = Campo("Codice", a.codice, maiuscolo=True)
-        self.descrizione = Campo("Descrizione", a.descrizione, righe=2)
-        self.ean = Campo("EAN13", a.ean13)
+            self.azioni.addWidget(pulsante(T("Elimina"), self._elimina, "cestino", "", ROSSO))
+        self.azioni.addWidget(pulsante(T("Salva"), self._salva, "spunta", "accento", "#ffffff"))
+        self.codice = Campo(T("Codice"), a.codice, maiuscolo=True)
+        self.descrizione = Campo(T("Descrizione"), a.descrizione, righe=2)
+        self.ean = Campo(T("EAN13"), a.ean13)
         self.um = Campo("U.M.", a.unitaMisura or "PZ", maiuscolo=True)
-        self.listino = Campo("Prezzo di listino €", per_campo(a.prezzoListino) if not self.nuovo else "", numeri=True)
-        self.rivenditore = Campo("Prezzo rivenditore € (quello del preventivo)",
+        self.listino = Campo(T("Prezzo di listino €"), per_campo(a.prezzoListino) if not self.nuovo else "", numeri=True)
+        self.rivenditore = Campo(T("Prezzo rivenditore € (quello del preventivo)"),
                                  per_campo(a.prezzoRivenditore) if not self.nuovo else "", numeri=True)
-        self.giacenza = Campo("Giacenza attuale (si sovrascrive)", per_campo(a.giacenza), numeri=True)
-        self.delta = Campo("Quantità (+/−)", "", numeri=True)
-        self.causale = Campo("Causale", "")
+        self.giacenza = Campo(T("Giacenza attuale (si sovrascrive)"), per_campo(a.giacenza), numeri=True)
+        self.delta = Campo(T("Quantità (+/−)"), "", numeri=True)
+        self.causale = Campo(T("Causale"), "")
         self.codice.cambiato.connect(lambda _: self.codice.errore(""))
         self._costruisci()
 
@@ -186,9 +187,9 @@ class PaginaArticolo(Pagina):
     def _costruisci(self):
         w, (c1, c2) = colonne(1, 1)
         if not self.nuovo and da_listino(self.a.origine):
-            c1.addWidget(nota_blu("Articolo del listino: se cambia nel file, la sincronizzazione lo aggiorna."))
+            c1.addWidget(nota_blu(T("Articolo del listino: se cambia nel file, la sincronizzazione lo aggiorna.")))
         k, v = card()
-        v.addLayout(titolo_card("Dati articolo", "magazzino", AMBRA))
+        v.addLayout(titolo_card(T("Dati articolo"), "magazzino", AMBRA))
         for x in (self.codice, self.descrizione, griglia_campi([self.ean, self.um])):
             v.addWidget(x)
         c1.addWidget(k)
@@ -196,22 +197,22 @@ class PaginaArticolo(Pagina):
         altri = colonne_articolo(self.a, campi_scelti(self.ctx.impostazioni.campi_listino))
         if altri:
             k, v = card()
-            v.addLayout(titolo_card("Altri dati del listino", "lista", AMBRA_SCURO))
+            v.addLayout(titolo_card(T("Altri dati del listino"), "lista", AMBRA_SCURO))
             for c in altri:
                 v.addWidget(info_riga(c.nome, c.valore))
             c1.addWidget(k)
         k, v = card()
-        v.addLayout(titolo_card("Prezzi", "euro"))
+        v.addLayout(titolo_card(T("Prezzi"), "euro"))
         v.addWidget(self.listino)
         v.addWidget(self.rivenditore)
         c1.addWidget(k)
         k, v = card()
-        v.addLayout(titolo_card("Giacenza", "magazzino", VERDE))
+        v.addLayout(titolo_card(T("Giacenza"), "magazzino", VERDE))
         v.addWidget(self.giacenza)
         if not self.nuovo:
-            v.addWidget(titolo_sezione("Carico / scarico rapido"))
+            v.addWidget(titolo_sezione(T("Carico / scarico rapido")))
             v.addWidget(griglia_campi([self.delta, self.causale]))
-            v.addWidget(pulsante("Registra movimento", self._movimento, "scambia", ""))
+            v.addWidget(pulsante(T("Registra movimento"), self._movimento, "scambia", ""))
         c2.addWidget(k)
         self.box_mov = QVBoxLayout()
         c2.addLayout(self.box_mov)
@@ -229,7 +230,7 @@ class PaginaArticolo(Pagina):
         if not mov:
             return
         k, v = card()
-        v.addLayout(titolo_card(f"Movimenti ({len(mov)})", "aggiorna"))
+        v.addLayout(titolo_card(T("Movimenti ({0})", len(mov)), "aggiorna"))
         for m in mov[:20]:
             h = QHBoxLayout()
             h.setSpacing(8)
@@ -256,7 +257,7 @@ class PaginaArticolo(Pagina):
         a = self.a
         cod = self.codice.testo().strip()
         if not cod:
-            self.codice.errore("Scrivi il codice")
+            self.codice.errore(T("Scrivi il codice"))
             return
         a.codice = cod
         a.descrizione = self.descrizione.testo().strip()
@@ -268,15 +269,15 @@ class PaginaArticolo(Pagina):
         if self.nuovo:
             a.origine = ORIGINE_MANUALE
         if self.ctx.archivio.salva_articolo(a) is None:
-            self.codice.errore("Questo codice è già di un altro articolo")
+            self.codice.errore(T("Questo codice è già di un altro articolo"))
             return
         self.ctx.indietro()
-        self.ctx.avvisa("Articolo salvato")
+        self.ctx.avvisa(T("Articolo salvato"))
 
     def _movimento(self):
         delta = leggi_numero(self.delta.testo())
         if delta == 0:
-            self.ctx.avvisa("Scrivi la quantità: positiva per il carico, negativa per lo scarico")
+            self.ctx.avvisa(T("Scrivi la quantità: positiva per il carico, negativa per lo scarico"))
             return
         tipo = "CARICO" if delta >= 0 else "SCARICO"
         causale = self.causale.testo().strip() or f"{tipo} manuale"
@@ -285,11 +286,11 @@ class PaginaArticolo(Pagina):
         self.delta.imposta("")
         self.causale.imposta("")
         self._movimenti()
-        self.ctx.avvisa(f"{tipo} registrato: giacenza {numero(self.a.giacenza)} {self.a.unitaMisura}")
+        self.ctx.avvisa(T("{0} registrato: giacenza {1} {2}", tipo, numero(self.a.giacenza), self.a.unitaMisura))
 
     def _elimina(self):
-        if not conferma(self.ctx.finestra, "Eliminare l'articolo?",
-                        f"L'articolo {self.a.codice} sparisce con tutti i suoi movimenti.", tipo="cestino"):
+        if not conferma(self.ctx.finestra, T("Eliminare l'articolo?"),
+                        T("L'articolo {0} sparisce con tutti i suoi movimenti.", self.a.codice), tipo="cestino"):
             return
         self.ctx.archivio.elimina_articolo(self.a)
         self.ctx.indietro()

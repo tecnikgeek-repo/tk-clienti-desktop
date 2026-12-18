@@ -21,17 +21,18 @@ from tkclienti.modelli import (BASE_TOTALE, STATI_PREVENTIVO, Preventivo, RigaPr
                                commissione_preventivo, percentuale_effettiva)
 from tkclienti.pagine_clienti import riga_preventivo
 from tkclienti.util import apri_percorso, cartella_documenti_utente
+from tkclienti.lingua import T
 
 
 # ───────────────────────── elenco ─────────────────────────
 
 class PaginaPreventivi(Pagina):
     def __init__(self, ctx):
-        super().__init__(ctx, "Preventivi")
+        super().__init__(ctx, T("Preventivi"))
         self.cerca = ""
-        self.azioni.addWidget(pulsante("Nuovo preventivo", lambda: ctx.nuovo_preventivo(), "preventivo+", "accento",
+        self.azioni.addWidget(pulsante(T("Nuovo preventivo"), lambda: ctx.nuovo_preventivo(), "preventivo+", "accento",
                                        "#ffffff"))
-        self.ricerca = casella_ricerca("Cerca per numero o cliente…", self._cambia)
+        self.ricerca = casella_ricerca(T("Cerca per numero o cliente…"), self._cambia)
         self.sopra.addWidget(self.ricerca)
 
     def _cambia(self, t):
@@ -47,11 +48,11 @@ class PaginaPreventivi(Pagina):
         a = self.ctx.archivio
         t = self.cerca.strip().lower()
         lista = [p for p in a.preventivi if not t or t in p.numero.lower() or t in a.nome_cliente(p.clienteId).lower()]
-        self.l_sotto.setText(f"{len(lista)} preventivi · {euro(sum(p.totale for p in lista))}")
+        self.l_sotto.setText(T("{0} preventivi · {1}", len(lista), euro(sum(p.totale for p in lista))))
         if not lista:
-            self.corpo.addWidget(StatoVuoto("preventivo", "Nessun preventivo", "Premi «Nuovo preventivo» per fare il "
-                                                                               "primo") if not a.preventivi else
-                                 StatoVuoto("cerca", "Nessun risultato", "Cambia la ricerca"))
+            self.corpo.addWidget(StatoVuoto("preventivo", T("Nessun preventivo"), T("Premi «Nuovo preventivo» per fare il "
+                                                                               "primo")) if not a.preventivi else
+                                 StatoVuoto("cerca", T("Nessun risultato"), T("Cambia la ricerca")))
             return
         w, cols = colonne(1, 1)
         for i, p in enumerate(lista[:400]):
@@ -75,10 +76,10 @@ def copia_file_negli_appunti(percorso):
 
 class PaginaPreventivo(Pagina):
     def __init__(self, ctx, pid):
-        super().__init__(ctx, "Preventivo", indietro=True)
+        super().__init__(ctx, T("Preventivo"), indietro=True)
         self.pid = pid
-        self.azioni.addWidget(pulsante("Modifica", lambda: ctx.modifica_preventivo(pid), "modifica", ""))
-        self.azioni.addWidget(pulsante("Elimina", self._elimina, "cestino", "", ROSSO))
+        self.azioni.addWidget(pulsante(T("Modifica"), lambda: ctx.modifica_preventivo(pid), "modifica", ""))
+        self.azioni.addWidget(pulsante(T("Elimina"), self._elimina, "cestino", "", ROSSO))
 
     def _dati(self):
         """(preventivo, righe, cliente) o None."""
@@ -104,7 +105,7 @@ class PaginaPreventivo(Pagina):
             return None
         p, righe, c = d
         if c is None:
-            avviso(self.ctx.finestra, "Il cliente di questo preventivo non c'è più.", tipo="avviso")
+            avviso(self.ctx.finestra, T("Il cliente di questo preventivo non c'è più."), tipo="avviso")
             return None
         from tkclienti.pdf import crea_pdf, nome_file_pdf
         percorso = percorso or os.path.join(cartella or cartella_pdf(), nome_file_pdf(p, c))
@@ -112,7 +113,7 @@ class PaginaPreventivo(Pagina):
             return crea_pdf(p, c, righe, self.ctx.impostazioni.intestazione, percorso, self._dettagli(righe))
         except Exception as e:  # noqa: BLE001
             self.ctx.scrivi_log(f"PDF: {e!r}")
-            avviso(self.ctx.finestra, "PDF non creato: controlla che il file non sia aperto in un altro programma.",
+            avviso(self.ctx.finestra, T("PDF non creato: controlla che il file non sia aperto in un altro programma."),
                    tipo="avviso")
             return None
 
@@ -122,20 +123,20 @@ class PaginaPreventivo(Pagina):
             return
         from tkclienti.pdf import nome_file_pdf
         dove = self.ctx.impostazioni.value("cartella_pdf", "") or cartella_documenti_utente()
-        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, "Salva il PDF del preventivo",
-                                                  os.path.join(dove, nome_file_pdf(d[0], d[2])), "PDF (*.pdf)")
+        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, T("Salva il PDF del preventivo"),
+                                                  os.path.join(dove, nome_file_pdf(d[0], d[2])), T("PDF (*.pdf)"))
         if not percorso:
             return
         if not percorso.lower().endswith(".pdf"):
             percorso += ".pdf"
         if self.pdf(percorso=percorso):
             self.ctx.impostazioni.setValue("cartella_pdf", os.path.dirname(percorso))
-            self.ctx.avvisa(f"PDF salvato: {os.path.basename(percorso)}", ("Apri", lambda: apri_percorso(percorso)))
+            self.ctx.avvisa(T("PDF salvato: {0}", os.path.basename(percorso)), (T("Apri"), lambda: apri_percorso(percorso)))
 
     def _apri_pdf(self):
         percorso = self.pdf()
         if percorso and not apri_percorso(percorso):
-            avviso(self.ctx.finestra, "Non trovo un programma per aprire i PDF su questo computer.", tipo="avviso")
+            avviso(self.ctx.finestra, T("Non trovo un programma per aprire i PDF su questo computer."), tipo="avviso")
 
     def _whatsapp(self):
         d = self._dati()
@@ -145,11 +146,11 @@ class PaginaPreventivo(Pagina):
         from tkclienti.coppia import numero_whatsapp
         p, _, c = d
         copia_file_negli_appunti(percorso)
-        testo = QUrl.toPercentEncoding(f"Buongiorno, in allegato il preventivo {p.numero}.").data().decode()
+        testo = QUrl.toPercentEncoding(T("Buongiorno, in allegato il preventivo {0}.", p.numero)).data().decode()
         tel = numero_whatsapp(c.telefono)
         apri_url(f"https://api.whatsapp.com/send?{f'phone={tel}&' if tel else ''}text={testo}")
-        avviso(self.ctx.finestra, "Si apre la chat di WhatsApp. Il PDF è già copiato: nella chat premi Ctrl+V "
-                                  "(sul Mac Cmd+V) per allegarlo, poi invia.", "PDF pronto da incollare", "ok")
+        avviso(self.ctx.finestra, T("Si apre la chat di WhatsApp. Il PDF è già copiato: nella chat premi Ctrl+V "
+                                  "(sul Mac Cmd+V) per allegarlo, poi invia."), T("PDF pronto da incollare"), "ok")
 
     def _email(self):
         d = self._dati()
@@ -159,11 +160,11 @@ class PaginaPreventivo(Pagina):
         p, _, c = d
         saluto = c.nome.strip() or c.nominativo
         q = QUrl.toPercentEncoding
-        corpo = q(f"Buongiorno {saluto},\n\nin allegato il preventivo richiesto.\n\nCordiali saluti").data().decode()
+        corpo = q(T("Buongiorno {0},\n\nin allegato il preventivo richiesto.\n\nCordiali saluti", saluto)).data().decode()
         copia_file_negli_appunti(percorso)
-        apri_url(f"mailto:{c.email}?subject={q('Preventivo ' + p.numero).data().decode()}&body={corpo}")
-        avviso(self.ctx.finestra, "Si apre il programma della posta. Il PDF è già copiato: nel messaggio premi "
-                                  "Ctrl+V (sul Mac Cmd+V) per allegarlo, poi invia.", "PDF pronto da incollare", "ok")
+        apri_url(f"mailto:{c.email}?subject={q(T('Preventivo ') + p.numero).data().decode()}&body={corpo}")
+        avviso(self.ctx.finestra, T("Si apre il programma della posta. Il PDF è già copiato: nel messaggio premi "
+                                  "Ctrl+V (sul Mac Cmd+V) per allegarlo, poi invia."), T("PDF pronto da incollare"), "ok")
 
     def _stampa(self):
         d = self._dati()
@@ -172,13 +173,13 @@ class PaginaPreventivo(Pagina):
         from tkclienti.pdf import stampa
         try:
             if stampa(self.ctx.finestra, d[0], d[2], d[1], self.ctx.impostazioni.intestazione, self._dettagli(d[1])):
-                self.ctx.avvisa("Preventivo mandato alla stampante")
+                self.ctx.avvisa(T("Preventivo mandato alla stampante"))
         except Exception as e:  # noqa: BLE001
             self.ctx.scrivi_log(f"stampa: {e!r}")
-            avviso(self.ctx.finestra, "Stampa non riuscita: controlla la stampante e riprova.", tipo="avviso")
+            avviso(self.ctx.finestra, T("Stampa non riuscita: controlla la stampante e riprova."), tipo="avviso")
 
     def _cambia_stato(self, p):
-        nuovo = scegli(self.ctx.finestra, "Stato del preventivo",
+        nuovo = scegli(self.ctx.finestra, T("Stato del preventivo"),
                        [(s, "spunta" if s == p.stato else "preventivo", s.capitalize()) for s in STATI_PREVENTIVO],
                        p.stato)
         if nuovo and nuovo != p.stato:
@@ -188,8 +189,8 @@ class PaginaPreventivo(Pagina):
         d = self._dati()
         if d is None:
             return
-        if not conferma(self.ctx.finestra, "Eliminare il preventivo?",
-                        f"Il preventivo N° {d[0].numero} sparisce. Non si può annullare.", tipo="cestino"):
+        if not conferma(self.ctx.finestra, T("Eliminare il preventivo?"),
+                        T("Il preventivo N° {0} sparisce. Non si può annullare.", d[0].numero), tipo="cestino"):
             return
         self.ctx.archivio.elimina_preventivo(d[0])
         self.ctx.indietro()
@@ -197,12 +198,12 @@ class PaginaPreventivo(Pagina):
     def riempi(self):
         d = self._dati()
         if d is None:
-            self.l_titolo.setText("Preventivo eliminato")
+            self.l_titolo.setText(T("Preventivo eliminato"))
             self.l_sotto.setText("")
             return
         p, righe, c = d
         a, imp = self.ctx.archivio, self.ctx.impostazioni
-        self.l_titolo.setText(f"Preventivo {p.numero}")
+        self.l_titolo.setText(T("Preventivo {0}", p.numero))
         self.l_sotto.setText(a.nome_cliente(p.clienteId))
         cfg = imp.commissione
         perc = percentuale_effettiva(c.commissionePerc if c else -1, cfg)
@@ -219,14 +220,14 @@ class PaginaPreventivo(Pagina):
         fr = QLabel()
         fr.setPixmap(ic("giu", "#94a3b8", 16).pixmap(16, 16))
         sh.addWidget(fr)
-        stato.setToolTip("Cambia lo stato")
+        stato.setToolTip(T("Cambia lo stato"))
         stato.setFixedWidth(130)
         stato.clicked.connect(lambda: self._cambia_stato(p))
         k, v = card()
-        v.addLayout(titolo_card("Riepilogo", "preventivo", destra=stato))
-        v.addWidget(info_riga("Numero", p.numero))
-        v.addWidget(info_riga("Data", data(p.data)))
-        v.addWidget(info_riga("Validità", f"{p.validita} giorni"))
+        v.addLayout(titolo_card(T("Riepilogo"), "preventivo", destra=stato))
+        v.addWidget(info_riga(T("Numero"), p.numero))
+        v.addWidget(info_riga(T("Data"), data(p.data)))
+        v.addWidget(info_riga(T("Validità"), T("{0} giorni", p.validita)))
         c1.addWidget(k)
         if c is not None:
             k, v = card(cliccabile=True)
@@ -235,7 +236,7 @@ class PaginaPreventivo(Pagina):
             h.addWidget(avatar(c.nominativo))
             col = QVBoxLayout()
             col.setSpacing(1)
-            t = QLabel(c.nominativo or "(senza nome)")
+            t = QLabel(c.nominativo or T("(senza nome)"))
             t.setObjectName("nome")
             col.addWidget(t)
             if f"{c.telefono} {c.email}".strip():
@@ -250,7 +251,7 @@ class PaginaPreventivo(Pagina):
             k.clic.connect(lambda: self.ctx.apri_cliente(c.id))
             c1.addWidget(k)
         k, v = card()
-        v.addLayout(titolo_card(f"Righe ({len(righe)})", "lista"))
+        v.addLayout(titolo_card(T("Righe ({0})", len(righe)), "lista"))
         for i, r in enumerate(righe):
             if i:
                 sep = QWidget()
@@ -261,7 +262,7 @@ class PaginaPreventivo(Pagina):
         c1.addWidget(k)
         if p.note.strip():
             k, v = card()
-            v.addLayout(titolo_card("Note", "nota"))
+            v.addLayout(titolo_card(T("Note"), "nota"))
             l = QLabel(p.note)
             l.setWordWrap(True)
             l.setTextFormat(Qt.TextFormat.PlainText)
@@ -270,46 +271,45 @@ class PaginaPreventivo(Pagina):
             c1.addWidget(k)
 
         k, v = card()
-        v.addWidget(info_riga("Imponibile", euro(p.totaleImponibile)))
+        v.addWidget(info_riga(T("Imponibile"), euro(p.totaleImponibile)))
         if p.scontoGlobale > 0:
-            v.addWidget(info_riga("Sconto applicato", f"{percentuale(p.scontoGlobale)}%"))
-        v.addWidget(info_riga(f"IVA {percentuale(p.ivaPercentuale)}%", euro(p.totaleIva)))
+            v.addWidget(info_riga(T("Sconto applicato"), f"{percentuale(p.scontoGlobale)}%"))
+        v.addWidget(info_riga(T("IVA {0}%", percentuale(p.ivaPercentuale)), euro(p.totaleIva)))
         sep = QWidget()
         sep.setFixedHeight(1)
         sep.setStyleSheet("background:#e2e8f0;")
         v.addWidget(sep)
-        v.addWidget(info_riga("TOTALE", euro(p.totale), ACCENTO_SCURO, grande=True))
+        v.addWidget(info_riga(T("TOTALE"), euro(p.totale), ACCENTO_SCURO, grande=True))
         c2.addWidget(k)
         if perc > 0 or p.commissionePerc >= 0:
             k, v = card()
-            v.addLayout(titolo_card("Commissione agente", "percentuale", VERDE))
-            base = "sul totale" if cfg.base_calcolo == BASE_TOTALE else "sull'imponibile"
-            v.addWidget(info_riga("Percentuale", f"{percentuale(perc)}% {base}"))
-            v.addWidget(info_riga("COMMISSIONE", euro(comm), VERDE_SCURO, grande=True))
+            v.addLayout(titolo_card(T("Commissione agente"), "percentuale", VERDE))
+            base = T("sul totale") if cfg.base_calcolo == BASE_TOTALE else T("sull'imponibile")
+            v.addWidget(info_riga(T("Percentuale"), f"{percentuale(perc)}% {base}"))
+            v.addWidget(info_riga(T("COMMISSIONE"), euro(comm), VERDE_SCURO, grande=True))
             if p.commissionePerc < 0:
-                v.addWidget(nota_ambra("Questo preventivo era stato fatto prima di impostare le commissioni."))
+                v.addWidget(nota_ambra(T("Questo preventivo era stato fatto prima di impostare le commissioni.")))
             elif abs(p.commissionePerc - perc) > 0.001:
-                v.addWidget(nota_ambra(f"Preventivo fatto con commissione {percentuale(p.commissionePerc)}%. Qui è "
-                                       f"ricalcolata con la percentuale attuale ({percentuale(perc)}%)."))
+                v.addWidget(nota_ambra(T("Preventivo fatto con commissione {0}%. Qui è ricalcolata con la percentuale attuale ({1}%).", percentuale(p.commissionePerc), percentuale(perc))))
             c2.addWidget(k)
 
         k, v = card()
-        v.addLayout(titolo_card("Manda o stampa", "condividi"))
-        b = pulsante("Salva il PDF…", self._salva_pdf, "salva", "accento", "#ffffff")
+        v.addLayout(titolo_card(T("Manda o stampa"), "condividi"))
+        b = pulsante(T("Salva il PDF…"), self._salva_pdf, "salva", "accento", "#ffffff")
         v.addWidget(b)
         r1 = QHBoxLayout()
         r1.setSpacing(8)
-        for testo, icona, colore, f in (("Chat", "chat", "#128C4A", self._whatsapp), ("Email", "posta", NAVY, self._email),
-                                        ("Stampa", "stampa", NAVY, self._stampa), ("Apri", "pdf", ROSSO, self._apri_pdf)):
+        for testo, icona, colore, f in ((T("Chat"), "chat", "#128C4A", self._whatsapp), (T("Email"), "posta", NAVY, self._email),
+                                        (T("Stampa"), "stampa", NAVY, self._stampa), (T("Apri"), "pdf", ROSSO, self._apri_pdf)):
             x = pulsante(testo, f, icona, "", colore)
             r1.addWidget(x, 1)
         v.addLayout(r1)
         from tkclienti import coppia
         r2 = QHBoxLayout()
         r2.setSpacing(8)
-        r2.addWidget(pulsante("PDF in tk-note", lambda: coppia.manda_pdf_a_tk_note(self.ctx, self.pdf, c),
+        r2.addWidget(pulsante(T("PDF in tk-note"), lambda: coppia.manda_pdf_a_tk_note(self.ctx, self.pdf, c),
                               "cartella", "", ACCENTO), 1)
-        r2.addWidget(pulsante("Conto in tk-note", lambda: coppia.manda_conto_a_tk_note(self.ctx, p, c, self.pdf),
+        r2.addWidget(pulsante(T("Conto in tk-note"), lambda: coppia.manda_conto_a_tk_note(self.ctx, p, c, self.pdf),
                               "euro", "", "#ea580c"), 1)
         if c is not None:
             v.addLayout(r2)
@@ -365,12 +365,12 @@ class _EditorRiga(QWidget):
         t.setTextFormat(Qt.TextFormat.PlainText)
         t.setStyleSheet(f"color:{NAVY}; font-size:13.5px; font-weight:700;")
         h.addWidget(t, 1)
-        h.addWidget(mini("cestino", "Togli la riga", al_togli, ROSSO))
+        h.addWidget(mini("cestino", T("Togli la riga"), al_togli, ROSSO))
         v.addLayout(h)
         g = QHBoxLayout()
         g.setSpacing(8)
         self.qta = Campo("Q.tà", per_campo(r.quantita), numeri=True)
-        self.prezzo = Campo("Prezzo €", per_campo(r.prezzoUnitario), numeri=True)
+        self.prezzo = Campo(T("Prezzo €"), per_campo(r.prezzoUnitario), numeri=True)
         self.sconto = Campo("Sc. %", per_campo(r.scontoPercentuale) if r.scontoPercentuale > 0 else "", numeri=True)
         for c, f in ((self.qta, 8), (self.prezzo, 11), (self.sconto, 8)):
             c.cambiato.connect(self._cambio)
@@ -398,7 +398,7 @@ class _EditorRiga(QWidget):
 class PaginaModuloPreventivo(Pagina):
     def __init__(self, ctx, preventivo_id=0, cliente_id=0):
         self.nuovo = preventivo_id == 0
-        super().__init__(ctx, "Nuovo preventivo", indietro=True)
+        super().__init__(ctx, T("Nuovo preventivo"), indietro=True)
         a = ctx.archivio
         self.testa_p = Preventivo()
         self.righe = []
@@ -409,20 +409,20 @@ class PaginaModuloPreventivo(Pagina):
                 self.testa_p = pr[0].copia()
                 self.righe = [r.copia() for r in pr[1]]
                 self.cliente = a.cliente(self.testa_p.clienteId)
-                self.l_titolo.setText(f"Modifica {self.testa_p.numero}")
+                self.l_titolo.setText(T("Modifica {0}", self.testa_p.numero))
         elif cliente_id > 0:
             self.cliente = a.cliente(cliente_id)
             self.testa_p.clienteId = cliente_id
-        self.b_salva = pulsante("Salva preventivo", self._salva, "spunta", "accento", "#ffffff")
+        self.b_salva = pulsante(T("Salva preventivo"), self._salva, "spunta", "accento", "#ffffff")
         self.azioni.addWidget(self.b_salva)
         # il prossimo numero già scritto: si può cambiare (es. per continuare la numerazione di prima)
-        self.numero = Campo("Numero", self.testa_p.numero if not self.nuovo else a.genera_numero(),
+        self.numero = Campo(T("Numero"), self.testa_p.numero if not self.nuovo else a.genera_numero(),
                             suggerimento="Es. 2026-001")
         self.numero.cambiato.connect(lambda _: self.numero.errore(""))
-        self.iva = Campo("IVA %", per_campo(self.testa_p.ivaPercentuale) if not self.nuovo else "22", numeri=True)
-        self.sconto = Campo("Sconto %", per_campo(self.testa_p.scontoGlobale) if not self.nuovo else "0", numeri=True)
-        self.note = Campo("Note", self.testa_p.note, righe=3, suggerimento="Condizioni di pagamento, tempi di "
-                                                                           "consegna…")
+        self.iva = Campo(T("IVA %"), per_campo(self.testa_p.ivaPercentuale) if not self.nuovo else "22", numeri=True)
+        self.sconto = Campo(T("Sconto %"), per_campo(self.testa_p.scontoGlobale) if not self.nuovo else "0", numeri=True)
+        self.note = Campo(T("Note"), self.testa_p.note, righe=3, suggerimento=T("Condizioni di pagamento, tempi di "
+                                                                           "consegna…"))
         self.iva.cambiato.connect(lambda _: self._totali())
         self.sconto.cambiato.connect(lambda _: self._totali())
         self._costruisci()
@@ -438,7 +438,7 @@ class PaginaModuloPreventivo(Pagina):
         self.k_cliente.clic.connect(self._scegli_cliente)
         c1.addWidget(self.k_cliente)
         k, v = card()
-        v.addLayout(titolo_card("Numero del preventivo", "numero"))
+        v.addLayout(titolo_card(T("Numero del preventivo"), "numero"))
         v.addWidget(self.numero)
         c1.addWidget(k)
         self.k_data, v = card(cliccabile=True)
@@ -454,12 +454,12 @@ class PaginaModuloPreventivo(Pagina):
         self.v_righe.addLayout(self.box_righe)
         c1.addWidget(k)
         k, v = card()
-        v.addLayout(titolo_card("Note del preventivo", "nota"))
+        v.addLayout(titolo_card(T("Note del preventivo"), "nota"))
         v.addWidget(self.note)
         c1.addWidget(k)
 
         k, v = card()
-        v.addLayout(titolo_card("Totali", "euro"))
+        v.addLayout(titolo_card(T("Totali"), "euro"))
         v.addWidget(griglia_campi([self.sconto, self.iva]))
         self.box_tot = QVBoxLayout()
         self.box_tot.setSpacing(0)
@@ -469,7 +469,7 @@ class PaginaModuloPreventivo(Pagina):
         self.l_manca.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.l_manca.setStyleSheet(f"color:{GRIGIO_500}; font-weight:700;")
         c2.addWidget(self.l_manca)
-        b = pulsante("Salva preventivo", self._salva, "spunta", "accento", "#ffffff")
+        b = pulsante(T("Salva preventivo"), self._salva, "spunta", "accento", "#ffffff")
         b.setMinimumHeight(46)
         self.b_salva2 = b
         c2.addWidget(b)
@@ -495,20 +495,20 @@ class PaginaModuloPreventivo(Pagina):
             self.h_cliente.addWidget(avatar(c.nominativo))
         col = QVBoxLayout()
         col.setSpacing(1)
-        l = QLabel("CLIENTE")
+        l = QLabel(T("CLIENTE"))
         l.setObjectName("titolosezione")
         col.addWidget(l)
-        n = QLabel("Scegli il cliente" if c is None else (c.nominativo or "(senza nome)"))
+        n = QLabel(T("Scegli il cliente") if c is None else (c.nominativo or T("(senza nome)")))
         n.setStyleSheet(f"color:{ROSSO if c is None else NAVY}; font-size:15.5px; font-weight:800;")
         col.addWidget(n)
         if c is not None:
-            for t in (c.indirizzo_completo, f"P.IVA {c.piva}" if c.piva else ""):
+            for t in (c.indirizzo_completo, T("P.IVA {0}", c.piva) if c.piva else ""):
                 if t:
                     x = QLabel(t)
                     x.setObjectName("piccolo")
                     col.addWidget(x)
         self.h_cliente.addLayout(col, 1)
-        a = QLabel("Cerca" if c is None else "Cambia")
+        a = QLabel(T("Cerca") if c is None else T("Cambia"))
         a.setStyleSheet(f"color:{ACCENTO}; font-size:13px; font-weight:800;")
         self.h_cliente.addWidget(a)
         self._totali()
@@ -521,14 +521,14 @@ class PaginaModuloPreventivo(Pagina):
         self.h_data.addWidget(riquadro_icona("calendario", ACCENTO_SCURO, 42))
         col = QVBoxLayout()
         col.setSpacing(1)
-        l = QLabel("DATA DEL PREVENTIVO")
+        l = QLabel(T("DATA DEL PREVENTIVO"))
         l.setObjectName("titolosezione")
         col.addWidget(l)
         n = QLabel(data(self.testa_p.data))
         n.setStyleSheet(f"color:{NAVY}; font-size:15.5px; font-weight:800;")
         col.addWidget(n)
         self.h_data.addLayout(col, 1)
-        a = QLabel("Cambia")
+        a = QLabel(T("Cambia"))
         a.setStyleSheet(f"color:{ACCENTO}; font-size:13px; font-weight:800;")
         self.h_data.addWidget(a)
 
@@ -536,10 +536,10 @@ class PaginaModuloPreventivo(Pagina):
         from tkclienti.comuni import svuota
         svuota(self.titolo_righe)
         svuota(self.box_righe)
-        self.titolo_righe.addLayout(titolo_card(f"Righe ({len(self.righe)})", "lista", destra=pulsante(
-            "Aggiungi", self._aggiungi_riga, "piu", "accento", "#ffffff")))
+        self.titolo_righe.addLayout(titolo_card(T("Righe ({0})", len(self.righe)), "lista", destra=pulsante(
+            T("Aggiungi"), self._aggiungi_riga, "piu", "accento", "#ffffff")))
         if not self.righe:
-            l = QLabel("Nessuna riga. Premi «Aggiungi» per prendere un articolo dal listino o scriverlo a mano.")
+            l = QLabel(T("Nessuna riga. Premi «Aggiungi» per prendere un articolo dal listino o scriverlo a mano."))
             l.setWordWrap(True)
             l.setObjectName("piccolo")
             self.box_righe.addWidget(l)
@@ -568,11 +568,11 @@ class PaginaModuloPreventivo(Pagina):
         from tkclienti.comuni import svuota
         svuota(self.box_tot)
         imp, iva, tot = self._calcolo()
-        self.box_tot.addWidget(info_riga("Imponibile", euro(imp)))
-        self.box_tot.addWidget(info_riga(f"IVA {percentuale(leggi_numero(self.iva.testo()))}%", euro(iva)))
-        self.box_tot.addWidget(info_riga("TOTALE", euro(tot), ACCENTO_SCURO, grande=True))
-        manca = "Scegli il cliente per salvare" if self.cliente is None else (
-            "Aggiungi almeno una riga per salvare" if not self.righe else "")
+        self.box_tot.addWidget(info_riga(T("Imponibile"), euro(imp)))
+        self.box_tot.addWidget(info_riga(T("IVA {0}%", percentuale(leggi_numero(self.iva.testo()))), euro(iva)))
+        self.box_tot.addWidget(info_riga(T("TOTALE"), euro(tot), ACCENTO_SCURO, grande=True))
+        manca = T("Scegli il cliente per salvare") if self.cliente is None else (
+            T("Aggiungi almeno una riga per salvare") if not self.righe else "")
         if hasattr(self, "l_manca"):
             self.l_manca.setText(manca)
             self.l_manca.setVisible(bool(manca))
@@ -608,8 +608,8 @@ class PaginaModuloPreventivo(Pagina):
         numero = self.numero.testo().strip()
         if numero and any(x.id != p.id and x.numero.strip().lower() == numero.lower()
                           for x in self.ctx.archivio.preventivi):
-            self.numero.errore("C'è già un preventivo con questo numero")
-            avviso(self.ctx.finestra, f"C'è già il preventivo N° {numero}: scegli un altro numero.", tipo="avviso")
+            self.numero.errore(T("C'è già un preventivo con questo numero"))
+            avviso(self.ctx.finestra, T("C'è già il preventivo N° {0}: scegli un altro numero.", numero), tipo="avviso")
             return
         # vuoto = il prossimo numero, come prima
         p.numero = numero if numero or p.id == 0 else self.ctx.archivio.genera_numero()
@@ -628,13 +628,13 @@ class PaginaModuloPreventivo(Pagina):
             pid = self.ctx.archivio.salva_preventivo(p, self.righe)
         except Exception as e:  # noqa: BLE001
             self.ctx.scrivi_log(f"salva preventivo: {e!r}")
-            avviso(self.ctx.finestra, "Preventivo non salvato: riprova.", tipo="avviso")
+            avviso(self.ctx.finestra, T("Preventivo non salvato: riprova."), tipo="avviso")
             return
         if self.nuovo:
             self.ctx.sostituisci_con(lambda: PaginaPreventivo(self.ctx, pid))
         else:
             self.ctx.indietro()
-        self.ctx.avvisa("Preventivo salvato")
+        self.ctx.avvisa(T("Preventivo salvato"))
 
 
 # ───────────────────────── finestre: scelta del cliente e aggiunta di una riga ─────────────────────────
@@ -647,9 +647,9 @@ _STILE_ELENCO = ("QListWidget { background:#1e293b; border:1px solid #334155; bo
 
 def scegli_cliente(ctx):
     d = TkDialog(ctx.finestra, 520)
-    d.testa(None, "Scegli il cliente")
+    d.testa(None, T("Scegli il cliente"))
     e = QLineEdit()
-    e.setPlaceholderText("Cerca per nome, telefono…")
+    e.setPlaceholderText(T("Cerca per nome, telefono…"))
     d.corpo.addWidget(e)
     lista = QListWidget()
     lista.setStyleSheet(_STILE_ELENCO)
@@ -661,13 +661,13 @@ def scegli_cliente(ctx):
         lista.clear()
         for c in ctx.archivio.cerca_clienti(t):
             sotto = " · ".join(x for x in (c.telefono, c.citta) if x.strip())
-            it = QListWidgetItem(f"{c.nominativo or '(senza nome)'}" + (f"\n{sotto}" if sotto else ""))
+            it = QListWidgetItem(f"{c.nominativo or T('(senza nome)')}" + (f"\n{sotto}" if sotto else ""))
             it.setData(Qt.ItemDataRole.UserRole, c.id)
             lista.addItem(it)
         if lista.count():
             lista.setCurrentRow(0)
         else:
-            it = QListWidgetItem("Nessun cliente: aggiungilo da «Clienti» e torna qui")
+            it = QListWidgetItem(T("Nessun cliente: aggiungilo da «Clienti» e torna qui"))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             lista.addItem(it)
 
@@ -680,7 +680,7 @@ def scegli_cliente(ctx):
     e.returnPressed.connect(ok)
     lista.itemActivated.connect(ok)
     riempi()
-    d.pulsanti([("Annulla", "ghost", d.reject), ("Scegli", "accento", ok)])
+    d.pulsanti([(T("Annulla"), "ghost", d.reject), (T("Scegli"), "accento", ok)])
     e.setFocus()
     d.exec()
     return esito["c"]
@@ -689,13 +689,13 @@ def scegli_cliente(ctx):
 def aggiungi_riga(ctx):
     """Dal listino (ricerca) o scritta a mano; restituisce la RigaPreventivo o None."""
     d = TkDialog(ctx.finestra, 600)
-    d.testa(None, "Aggiungi una riga")
+    d.testa(None, T("Aggiungi una riga"))
     seg = QHBoxLayout()
     seg.setSpacing(6)
     stile = ("QPushButton { background:#1e293b; border:1px solid #334155; border-radius:10px; color:#cbd5e1;"
              " font-weight:800; min-height:34px; } QPushButton:checked { background:#2563eb; border-color:#2563eb;"
              " color:#fff; }")
-    b_listino, b_mano = QPushButton("Dal listino"), QPushButton("Scritta a mano")
+    b_listino, b_mano = QPushButton(T("Dal listino")), QPushButton(T("Scritta a mano"))
     for b in (b_listino, b_mano):
         b.setCheckable(True)
         b.setStyleSheet(stile)
@@ -711,7 +711,7 @@ def aggiungi_riga(ctx):
     v1 = QVBoxLayout(w1)
     v1.setContentsMargins(0, 0, 0, 0)
     e = QLineEdit()
-    e.setPlaceholderText("Codice, descrizione o EAN…")
+    e.setPlaceholderText(T("Codice, descrizione o EAN…"))
     v1.addWidget(e)
     lista = QListWidget()
     lista.setStyleSheet(_STILE_ELENCO)
@@ -733,8 +733,8 @@ def aggiungi_riga(ctx):
             lista.setCurrentRow(0)
         else:
             vuoto = ctx.archivio.n_articoli == 0
-            it = QListWidgetItem("Listino vuoto: collega il file del listino nelle Impostazioni, oppure scrivi la "
-                                 "riga a mano" if vuoto else "Nessun articolo: prova un altro codice o parola")
+            it = QListWidgetItem(T("Listino vuoto: collega il file del listino nelle Impostazioni, oppure scrivi la "
+                                 "riga a mano") if vuoto else T("Nessun articolo: prova un altro codice o parola"))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             lista.addItem(it)
     attesa = QTimer(d, singleShot=True, interval=220, timeout=cerca)
@@ -759,8 +759,8 @@ def aggiungi_riga(ctx):
     v2.setContentsMargins(0, 0, 0, 0)
     v2.setSpacing(8)
     campi = {}
-    for k, et in (("codice", "Codice (facoltativo)"), ("descrizione", "Descrizione"), ("qta", "Quantità"),
-                  ("prezzo", "Prezzo €")):
+    for k, et in (("codice", T("Codice (facoltativo)")), ("descrizione", T("Descrizione")), ("qta", T("Quantità")),
+                  ("prezzo", T("Prezzo €"))):
         l = QLabel(et)
         l.setObjectName("asotto")
         v2.addWidget(l)
@@ -774,7 +774,7 @@ def aggiungi_riga(ctx):
 
     def a_mano():
         if not campi["descrizione"].text().strip():
-            errore.setText("Scrivi la descrizione")
+            errore.setText(T("Scrivi la descrizione"))
             campi["descrizione"].setFocus()
             return
         q = leggi_numero(campi["qta"].text())
@@ -792,8 +792,8 @@ def aggiungi_riga(ctx):
         (campi["codice"] if mano else e).setFocus()
     b_listino.clicked.connect(lambda: modo(False))
     b_mano.clicked.connect(lambda: modo(True))
-    d.pulsanti([("Annulla", "ghost", d.reject),
-                ("Aggiungi", "accento", lambda: a_mano() if pile.currentIndex() == 1 else dal_listino())])
+    d.pulsanti([(T("Annulla"), "ghost", d.reject),
+                (T("Aggiungi"), "accento", lambda: a_mano() if pile.currentIndex() == 1 else dal_listino())])
     cerca()
     modo(ctx.archivio.n_articoli == 0)
     d.exec()

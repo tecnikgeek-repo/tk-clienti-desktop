@@ -18,6 +18,7 @@ from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_500, NAVY, NAVY_3,
 from tkclienti.modelli import BASE_IMPONIBILE, BASE_TOTALE, ConfigCommissione, Intestazione, commissione_preventivo
 from tkclienti import tk_coppia_nuvola as nuvola
 from tkclienti.util import cartella_documenti_utente
+from tkclienti.lingua import T
 
 
 # ───────────────────────── andamento ─────────────────────────
@@ -130,8 +131,8 @@ def _riepilogo(etichetta, valore, colore):
 
 class PaginaAndamento(Pagina):
     def __init__(self, ctx):
-        super().__init__(ctx, "Andamento")
-        self.l_sotto.setText("Fatturato e commissioni")
+        super().__init__(ctx, T("Andamento"))
+        self.l_sotto.setText(T("Fatturato e commissioni"))
         self.periodo, self.metrica = "mesi", "commissioni"
         self.anno = date.today().year
         self.scelto = None
@@ -192,29 +193,29 @@ class PaginaAndamento(Pagina):
         sel = gruppi[self.scelto] if self.scelto is not None and self.scelto < len(gruppi) else None
 
         w, (sx, dx) = colonne(5, 7)
-        s = Scelta([("giorni", "Giorni"), ("mesi", "Mesi"), ("anni", "Anni")], self.periodo)
+        s = Scelta([("giorni", T("Giorni")), ("mesi", T("Mesi")), ("anni", T("Anni"))], self.periodo)
         s.cambiata.connect(lambda v: self._cambia(periodo=v))
         sx.addWidget(s)
         h = QHBoxLayout()
         if self.periodo == "mesi":
-            h.addWidget(mini("indietro", "Anno precedente", lambda: self._cambia(anno=self.anno - 1)))
+            h.addWidget(mini("indietro", T("Anno precedente"), lambda: self._cambia(anno=self.anno - 1)))
             l = QLabel(str(self.anno))
             l.setAlignment(Qt.AlignmentFlag.AlignCenter)
             l.setStyleSheet(f"color:{NAVY}; font-size:18px; font-weight:800;")
             h.addWidget(l, 1)
-            avanti = mini("avanti", "Anno successivo", lambda: self._cambia(anno=self.anno + 1),
+            avanti = mini("avanti", T("Anno successivo"), lambda: self._cambia(anno=self.anno + 1),
                           NAVY if self.anno < anno_ora else GRIGIO_300)
             avanti.setEnabled(self.anno < anno_ora)
             h.addWidget(avanti)
         else:
-            l = QLabel("Ultimi 30 giorni" if self.periodo == "giorni" else "Tutti gli anni")
+            l = QLabel(T("Ultimi 30 giorni") if self.periodo == "giorni" else T("Tutti gli anni"))
             l.setAlignment(Qt.AlignmentFlag.AlignCenter)
             l.setStyleSheet(f"color:{GRIGIO_500}; font-size:13.5px; font-weight:700; padding:8px 0;")
             h.addWidget(l, 1)
         sx.addLayout(h)
-        for coppia in ((("COMMISSIONI", euro(tot_c), VERDE), ("FATTURATO", euro(tot_f), ACCENTO)),
-                       (("PREVENTIVI", str(tot_n), NAVY_3),
-                        ("COMM. MEDIA", euro(tot_c / tot_n if tot_n else 0), AMBRA))):
+        for coppia in (((T("COMMISSIONI"), euro(tot_c), VERDE), (T("FATTURATO"), euro(tot_f), ACCENTO)),
+                       ((T("PREVENTIVI"), str(tot_n), NAVY_3),
+                        (T("COMM. MEDIA"), euro(tot_c / tot_n if tot_n else 0), AMBRA))):
             r = QHBoxLayout()
             r.setSpacing(12)
             for x in coppia:
@@ -222,26 +223,26 @@ class PaginaAndamento(Pagina):
             sx.addLayout(r)
         k, v = card(margini=(16, 14, 16, 14), spazio=2)
         if sel is None:
-            t = QLabel("Fai clic su una barra per vedere il dettaglio del periodo.")
+            t = QLabel(T("Fai clic su una barra per vedere il dettaglio del periodo."))
             t.setWordWrap(True)
             t.setStyleSheet(f"color:{GRIGIO_500}; font-size:12.5px; font-weight:600;")
             v.addWidget(t)
         else:
             for testo, stile in ((sel.etichetta, f"color:{NAVY}; font-size:15px; font-weight:800;"),
-                                 (f"Commissioni: {euro(sel.commissioni)}", f"color:{VERDE_SCURO}; font-weight:700;"),
-                                 (f"Fatturato: {euro(sel.fatturato)}", f"color:{ACCENTO_SCURO}; font-weight:700;"),
-                                 (f"Preventivi: {sel.n}", f"color:{GRIGIO_500}; font-weight:700;")):
+                                 (T("Commissioni: {0}", euro(sel.commissioni)), f"color:{VERDE_SCURO}; font-weight:700;"),
+                                 (T("Fatturato: {0}", euro(sel.fatturato)), f"color:{ACCENTO_SCURO}; font-weight:700;"),
+                                 (T("Preventivi: {0}", sel.n), f"color:{GRIGIO_500}; font-weight:700;")):
                 t = QLabel(testo)
                 t.setStyleSheet(stile)
                 v.addWidget(t)
         sx.addWidget(k)
 
-        m = Scelta([("commissioni", "Commissioni"), ("fatturato", "Fatturato")], self.metrica)
+        m = Scelta([("commissioni", T("Commissioni")), ("fatturato", T("Fatturato"))], self.metrica)
         m.cambiata.connect(lambda v: self._cambia(metrica=v))
         dx.addWidget(m)
         k, v = card(margini=(14, 14, 14, 14))
         if all(g.n == 0 for g in gruppi):
-            t = QLabel("Nessun preventivo in questo periodo.")
+            t = QLabel(T("Nessun preventivo in questo periodo."))
             t.setAlignment(Qt.AlignmentFlag.AlignCenter)
             t.setMinimumHeight(200)
             t.setStyleSheet(f"color:{GRIGIO_500}; font-weight:600;")
@@ -270,21 +271,21 @@ def _descrizione(testo):
 
 class PaginaImpostazioni(Pagina):
     def __init__(self, ctx):
-        super().__init__(ctx, "Impostazioni")
-        self.l_sotto.setText("Google Drive, commissione, listino, file e intestazione del PDF")
+        super().__init__(ctx, T("Impostazioni"))
+        self.l_sotto.setText(T("Google Drive, commissione, listino, file e intestazione del PDF"))
         c = ctx.impostazioni.commissione
-        self.perc = Campo("Percentuale predefinita (%)", percentuale(c.percentuale_default)
+        self.perc = Campo(T("Percentuale predefinita (%)"), percentuale(c.percentuale_default)
                           if c.percentuale_default > 0 else "", suggerimento="es. 5", numeri=True)
         self.base = c.base_calcolo
         self.campi = {}
         it = ctx.impostazioni.intestazione.per_json()
         for chiave, et, maiusc, righe in (
-                ("ragioneSociale", "Ragione sociale / Nome", False, 1), ("indirizzo", "Indirizzo (via e civico)", False, 1),
-                ("cap", "CAP", False, 1), ("provincia", "Prov.", True, 1), ("citta", "Città", False, 1),
-                ("piva", "Partita IVA", False, 1), ("codiceFiscale", "Codice fiscale", True, 1),
-                ("telefono", "Telefono", False, 1), ("email", "Email", False, 1), ("pec", "PEC", False, 1),
-                ("sito", "Sito web", False, 1), ("iban", "IBAN (nel PDF, sotto «Pagamento»)", True, 1),
-                ("noteFooter", "Nota in fondo al PDF (es. condizioni)", False, 2)):
+                ("ragioneSociale", T("Ragione sociale / Nome"), False, 1), ("indirizzo", T("Indirizzo (via e civico)"), False, 1),
+                ("cap", T("CAP"), False, 1), ("provincia", T("Prov."), True, 1), ("citta", T("Città"), False, 1),
+                ("piva", T("Partita IVA"), False, 1), ("codiceFiscale", T("Codice fiscale"), True, 1),
+                ("telefono", T("Telefono"), False, 1), ("email", T("Email"), False, 1), ("pec", T("PEC"), False, 1),
+                ("sito", T("Sito web"), False, 1), ("iban", T("IBAN (nel PDF, sotto «Pagamento»)"), True, 1),
+                ("noteFooter", T("Nota in fondo al PDF (es. condizioni)"), False, 2)):
             self.campi[chiave] = Campo(et, str(it.get(chiave) or ""), righe=righe, maiuscolo=maiusc)
         # commissione e intestazione si costruiscono una volta sola (i campi non si perdono); le card dei file si
         # rifanno a ogni aggiornamento
@@ -332,19 +333,19 @@ class PaginaImpostazioni(Pagina):
         from tkclienti.coppia import card_in_coppia
         self.box_su.addWidget(card_in_coppia(self.ctx))
         dx = self.box_dati
-        dx.addWidget(self._card_dati(CLIENTI, "Clienti", "Si sincronizzano da soli con Google Drive. Qui importi un file "
-                                                         "di clienti o ne esporti una copia." if drive else
-                                     "File con la tua anagrafica clienti e l'intestazione dei PDF. "
-                                     "Lo stesso file collegato nell'app del telefono: i dati restano uguali sui due.",
+        dx.addWidget(self._card_dati(CLIENTI, T("Clienti"), T("Si sincronizzano da soli con Google Drive. Qui importi un file "
+                                                         "di clienti o ne esporti una copia.") if drive else
+                                     T("File con la tua anagrafica clienti e l'intestazione dei PDF. "
+                                     "Lo stesso file collegato nell'app del telefono: i dati restano uguali sui due."),
                                      "persone", ACCENTO,
-                                     ("Clienti nel computer", str(len(self.ctx.archivio.clienti)))))
-        dx.addWidget(self._card_dati(PREVENTIVI, "Preventivi", "Si sincronizzano da soli con Google Drive, con le righe "
+                                     (T("Clienti nel computer"), str(len(self.ctx.archivio.clienti)))))
+        dx.addWidget(self._card_dati(PREVENTIVI, T("Preventivi"), T("Si sincronizzano da soli con Google Drive, con le righe "
                                                                "e i movimenti di magazzino. Qui importi un file o ne "
-                                                               "esporti una copia." if drive else
-                                     "File con i tuoi preventivi, le righe e i movimenti di "
-                                     "magazzino. Tienilo nel TUO spazio cloud personale.",
+                                                               "esporti una copia.") if drive else
+                                     T("File con i tuoi preventivi, le righe e i movimenti di "
+                                     "magazzino. Tienilo nel TUO spazio cloud personale."),
                                      "preventivo", VERDE,
-                                     ("Preventivi nel computer", str(len(self.ctx.archivio.preventivi)))))
+                                     (T("Preventivi nel computer"), str(len(self.ctx.archivio.preventivi)))))
         if not drive:
             dx.addWidget(self._card_cartella())
 
@@ -355,9 +356,9 @@ class PaginaImpostazioni(Pagina):
         k, v = card()
         v.addLayout(titolo_card("Google Drive", "nuvola", ACCENTO))
         if not imp.drive:
-            v.addWidget(_descrizione("I tuoi dati uguali su tutti i computer e i telefoni, e al sicuro se cambi "
-                                     "computer. Si sincronizzano da soli."))
-            v.addWidget(pulsante("Collega Google Drive", ctx.collega_drive, "nuvola", "accento", "#ffffff"))
+            v.addWidget(_descrizione(T("I tuoi dati uguali su tutti i computer e i telefoni, e al sicuro se cambi "
+                                     "computer. Si sincronizzano da soli.")))
+            v.addWidget(pulsante(T("Collega Google Drive"), ctx.collega_drive, "nuvola", "accento", "#ffffff"))
             return k
 
         def intero(chiave):
@@ -365,26 +366,26 @@ class PaginaImpostazioni(Pagina):
                 return int(imp.value(chiave, 0) or 0)
             except (TypeError, ValueError):
                 return 0
-        v.addWidget(_descrizione("Clienti, preventivi, listino e intestazione si sincronizzano da soli."))
+        v.addWidget(_descrizione(T("Clienti, preventivi, listino e intestazione si sincronizzano da soli.")))
         if imp.drive_account:
-            v.addWidget(info_riga("Account", imp.drive_account))
+            v.addWidget(info_riga(T("Account"), imp.drive_account))
         from tkclienti import cartella_drive
-        v.addWidget(info_riga("Cartella", cartella_drive.nome_cartella(imp)))
-        v.addWidget(info_riga("Stato", "Sto sincronizzando…" if r.in_corso else (r.esito or "—")))
+        v.addWidget(info_riga(T("Cartella"), cartella_drive.nome_cartella(imp)))
+        v.addWidget(info_riga(T("Stato"), T("Sto sincronizzando…") if r.in_corso else (r.esito or "—")))
         ultima = intero("drive_ultima")
-        v.addWidget(info_riga("Ultima volta", nuvola.data_ora_coppia(ultima) if ultima else "—"))
+        v.addWidget(info_riga(T("Ultima volta"), nuvola.data_ora_coppia(ultima) if ultima else "—"))
         altri, ultimo = intero("drive_altri"), intero("drive_ultimo_altri")
-        v.addWidget(info_riga("Altri dispositivi", "nessuno: collega gli altri con la stessa email" if altri == 0 else
-                              f"{altri}" + (f", ultimo invio {nuvola.data_ora_coppia(ultimo)}" if ultimo else "")))
+        v.addWidget(info_riga(T("Altri dispositivi"), T("nessuno: collega gli altri con la stessa email") if altri == 0 else
+                              f"{altri}" + (T(", ultimo invio {0}", nuvola.data_ora_coppia(ultimo)) if ultimo else "")))
         if r.esito.startswith("Ricollega"):
-            v.addWidget(pulsante("Ricollega Google Drive", ctx.collega_drive, "collega", "accento", "#ffffff"))
+            v.addWidget(pulsante(T("Ricollega Google Drive"), ctx.collega_drive, "collega", "accento", "#ffffff"))
         b = QHBoxLayout()
         b.setSpacing(8)
-        b.addWidget(pulsante("Sincronizza adesso", r.subito, "aggiorna", "accento", "#ffffff", "Sincronizza adesso (F5)"))
-        b.addWidget(pulsante("Scollega", lambda: ctx.scollega_drive(False), "chiudi", ""))
+        b.addWidget(pulsante(T("Sincronizza adesso"), r.subito, "aggiorna", "accento", "#ffffff", T("Sincronizza adesso (F5)")))
+        b.addWidget(pulsante(T("Scollega"), lambda: ctx.scollega_drive(False), "chiudi", ""))
         v.addLayout(b)
-        v.addWidget(pulsante("Scegli la cartella", lambda: cartella_drive.scegli_cartella(ctx), "cartella", ""))
-        v.addWidget(pulsante("Scollega e cancella i dati su Google Drive", lambda: ctx.scollega_drive(True), "cestino",
+        v.addWidget(pulsante(T("Scegli la cartella"), lambda: cartella_drive.scegli_cartella(ctx), "cartella", ""))
+        v.addWidget(pulsante(T("Scollega e cancella i dati su Google Drive"), lambda: ctx.scollega_drive(True), "cestino",
                              "", ROSSO))
         if r.in_corso:
             for w in k.findChildren(QWidget):
@@ -393,35 +394,35 @@ class PaginaImpostazioni(Pagina):
         return k
 
     def _importa(self, d):
-        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, f"Importa il file {NOMI_FILE[d]}",
-                                                  self._cartella(), "File JSON (*.json);;Tutti i file (*)")
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, T("Importa il file {0}", NOMI_FILE[d]),
+                                                  self._cartella(), T("File JSON (*.json);;Tutti i file (*)"))
         if not percorso:
             return
         self._ricorda(percorso)
-        if not conferma(self.ctx.finestra, f"Importare «{os.path.basename(percorso)}»?",
-                        "I dati del computer di questo tipo verranno SOSTITUITI con quelli del file, anche sugli altri "
-                        "dispositivi collegati a Google Drive.", si="Importa", tipo="domanda"):
+        if not conferma(self.ctx.finestra, T("Importare «{0}»?", os.path.basename(percorso)),
+                        T("I dati del computer di questo tipo verranno SOSTITUITI con quelli del file, anche sugli altri "
+                        "dispositivi collegati a Google Drive."), si=T("Importa"), tipo="domanda"):
             return
 
         def lavoro():
             with open(percorso, "rb") as fh:
                 return self.ctx.sincronia.importa_byte(d, fh.read())
-        self._prova(lavoro, "Importo il file")
+        self._prova(lavoro, T("Importo il file"))
         self.ctx.regista.fra_poco()
 
     def _esporta(self, d):
-        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, f"Esporta il file {NOMI_FILE[d]}",
-                                                  os.path.join(self._cartella(), NOMI_FILE[d]), "File JSON (*.json)")
+        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, T("Esporta il file {0}", NOMI_FILE[d]),
+                                                  os.path.join(self._cartella(), NOMI_FILE[d]), T("File JSON (*.json)"))
         if not percorso:
             return
         self._ricorda(percorso)
         try:
             with open(percorso, "wb") as fh:
                 fh.write(self.ctx.sincronia.contenuto(d).byte)
-            self.ctx.avvisa(f"Copia salvata: {os.path.basename(percorso)}")
+            self.ctx.avvisa(T("Copia salvata: {0}", os.path.basename(percorso)))
         except OSError as e:
             self.ctx.scrivi_log(f"esportazione: {e!r}")
-            avviso(self.ctx.finestra, "Non sono riuscito a salvare il file: scegli un'altra cartella.", "Non riuscito",
+            avviso(self.ctx.finestra, T("Non sono riuscito a salvare il file: scegli un'altra cartella."), T("Non riuscito"),
                    "errore")
 
     # ───────────────────────── lavori in sottofondo ─────────────────────────
@@ -430,7 +431,7 @@ class PaginaImpostazioni(Pagina):
             if e is None:
                 return
             if finestra:
-                avviso(self.ctx.finestra, e.messaggio, "Fatto" if e.ok else "Non riuscito", "ok" if e.ok else "errore")
+                avviso(self.ctx.finestra, e.messaggio, T("Fatto") if e.ok else T("Non riuscito"), "ok" if e.ok else "errore")
             else:
                 self.ctx.avvisa(e.messaggio)
             self.aggiorna()
@@ -439,37 +440,37 @@ class PaginaImpostazioni(Pagina):
     # ───────────────────────── commissione ─────────────────────────
     def _card_commissione(self):
         k, v = card()
-        v.addLayout(titolo_card("Commissione agente", "percentuale", VERDE))
+        v.addLayout(titolo_card(T("Commissione agente"), "percentuale", VERDE))
         v.addWidget(self.perc)
-        v.addWidget(_descrizione("Vale per tutti i clienti. Per un cliente con una percentuale diversa la imposti "
-                                 "nella sua scheda."))
+        v.addWidget(_descrizione(T("Vale per tutti i clienti. Per un cliente con una percentuale diversa la imposti "
+                                 "nella sua scheda.")))
         v.addSpacing(6)
-        v.addWidget(titolo_sezione("Calcola la commissione su"))
-        s = Scelta([(BASE_IMPONIBILE, "Imponibile netto"), (BASE_TOTALE, "Totale IVA inclusa")], self.base, ACCENTO)
+        v.addWidget(titolo_sezione(T("Calcola la commissione su")))
+        s = Scelta([(BASE_IMPONIBILE, T("Imponibile netto")), (BASE_TOTALE, T("Totale IVA inclusa"))], self.base, ACCENTO)
         s.cambiata.connect(lambda x: setattr(self, "base", x))
         v.addWidget(s)
         v.addSpacing(4)
-        v.addWidget(pulsante("Salva commissione", self._salva_commissione, "spunta", "accento", "#ffffff"))
+        v.addWidget(pulsante(T("Salva commissione"), self._salva_commissione, "spunta", "accento", "#ffffff"))
         return k
 
     def _salva_commissione(self):
         self.ctx.impostazioni.salva_commissione(ConfigCommissione(leggi_numero(self.perc.testo()), self.base))
         self.ctx.regista.fra_poco()
-        self.ctx.avvisa("Commissione salvata")
+        self.ctx.avvisa(T("Commissione salvata"))
 
     # ───────────────────────── intestazione ─────────────────────────
     def _card_intestazione(self):
         k, v = card()
-        v.addLayout(titolo_card("La tua attività (intestazione dei PDF)", "pdf", ROSSO))
-        v.addWidget(_descrizione("I dati della TUA attività: in cima e in fondo ai preventivi. Si "
+        v.addLayout(titolo_card(T("La tua attività (intestazione dei PDF)"), "pdf", ROSSO))
+        v.addWidget(_descrizione(T("I dati della TUA attività: in cima e in fondo ai preventivi. Si "
                                  "sincronizzano con gli altri dispositivi e con tk-note, dove escono nelle stampe "
-                                 "delle schede."))
+                                 "delle schede.")))
         c = self.campi
         for x in (c["ragioneSociale"], c["indirizzo"], griglia_campi([c["cap"], c["provincia"]]), c["citta"],
                   griglia_campi([c["piva"], c["codiceFiscale"]]), griglia_campi([c["telefono"], c["email"]]),
                   griglia_campi([c["pec"], c["sito"]]), c["iban"], c["noteFooter"]):
             v.addWidget(x)
-        v.addWidget(pulsante("Salva intestazione", self._salva_intestazione, "spunta", "accento", "#ffffff"))
+        v.addWidget(pulsante(T("Salva intestazione"), self._salva_intestazione, "spunta", "accento", "#ffffff"))
         return k
 
     def _salva_intestazione(self):
@@ -478,20 +479,20 @@ class PaginaImpostazioni(Pagina):
         self.ctx.impostazioni.salva_intestazione(Intestazione.da_json(j))
         self.ctx.sincronia.pianifica(CLIENTI)  # l'intestazione viaggia nel file dei clienti e con Google Drive
         self.ctx.regista.fra_poco()
-        self.ctx.avvisa("Intestazione salvata")
+        self.ctx.avvisa(T("Intestazione salvata"))
 
     # ───────────────────────── file collegati ─────────────────────────
     def _testa_file(self, v, titolo, descrizione, icona, colore, d):
         v.addLayout(titolo_card(titolo, icona, colore))
         v.addWidget(_descrizione(descrizione))
         if d in self.ctx.sincronia.occupati:
-            l = QLabel("Sto lavorando sul file…")
+            l = QLabel(T("Sto lavorando sul file…"))
             l.setStyleSheet(f"color:{colore}; font-size:12.5px; font-weight:800;")
             v.addWidget(l)
 
     def _interruttore(self, d):
         cfg = self.ctx.impostazioni.file(d)
-        c = QCheckBox("Sincronizzazione automatica")
+        c = QCheckBox(T("Sincronizzazione automatica"))
         c.setChecked(cfg.abilitato)
         c.setStyleSheet(f"QCheckBox {{ color:{NAVY}; font-size:13.5px; font-weight:700; }}")
 
@@ -513,33 +514,33 @@ class PaginaImpostazioni(Pagina):
         occupato = LISTINO in s.occupati
         n = self.ctx.archivio.n_articoli
         k, v = card()
-        self._testa_file(v, "Listino prodotti", "Foglio di calcolo (.xlsx) o CSV nella cartella di Dropbox, Google "
+        self._testa_file(v, T("Listino prodotti"), T("Foglio di calcolo (.xlsx) o CSV nella cartella di Dropbox, Google "
                                                 "Drive o OneDrive del computer. Lo modifichi con Excel, tk-clienti lo "
-                                                "rilegge da solo.", "magazzino", AMBRA, LISTINO)
+                                                "rilegge da solo."), "magazzino", AMBRA, LISTINO)
         if cfg.collegato:
-            v.addWidget(info_riga("File", cfg.nome))
-            v.addWidget(info_riga("Ultimo aggiornamento", data_ora(cfg.ultimo) if cfg.ultimo > 0 else "—"))
-            v.addWidget(info_riga("Articoli nel computer", str(n)))
+            v.addWidget(info_riga(T("File"), cfg.nome))
+            v.addWidget(info_riga(T("Ultimo aggiornamento"), data_ora(cfg.ultimo) if cfg.ultimo > 0 else "—"))
+            v.addWidget(info_riga(T("Articoli nel computer"), str(n)))
             v.addWidget(self._interruttore(LISTINO))
             b = QHBoxLayout()
             b.setSpacing(8)
             if cfg.nome.lower().endswith(".xlsx"):
-                b.addWidget(pulsante("Carica nel file ora", lambda: self._prova(lambda: s.salva(LISTINO),
-                                                                                "Scrivo il listino"),
+                b.addWidget(pulsante(T("Carica nel file ora"), lambda: self._prova(lambda: s.salva(LISTINO),
+                                                                                T("Scrivo il listino")),
                                      "carica", "accento", "#ffffff"))
-            b.addWidget(pulsante("Scarica dal file", lambda: self._prova(s.listino_da_file, "Leggo il listino"),
+            b.addWidget(pulsante(T("Scarica dal file"), lambda: self._prova(s.listino_da_file, T("Leggo il listino")),
                                  "scarica", "", AMBRA_SCURO))
             v.addLayout(b)
             b = QHBoxLayout()
             b.setSpacing(8)
-            b.addWidget(pulsante("Cambia file collegato", self._collega_listino, "scambia", ""))
-            b.addWidget(pulsante("Scollega il file", lambda: self._scollega(LISTINO), "chiudi", "", ROSSO))
+            b.addWidget(pulsante(T("Cambia file collegato"), self._collega_listino, "scambia", ""))
+            b.addWidget(pulsante(T("Scollega il file"), lambda: self._scollega(LISTINO), "chiudi", "", ROSSO))
             v.addLayout(b)
         else:
-            v.addWidget(pulsante("Collega file esistente", self._collega_listino, "collega", "accento", "#ffffff"))
+            v.addWidget(pulsante(T("Collega file esistente"), self._collega_listino, "collega", "accento", "#ffffff"))
         self._altri_listini(v)
         if n > 0:
-            v.addWidget(pulsante(f"Svuota magazzino ({n} articoli)", self._svuota_magazzino, "cestino", "", ROSSO))
+            v.addWidget(pulsante(T("Svuota magazzino ({0} articoli)", n), self._svuota_magazzino, "cestino", "", ROSSO))
         for w in k.findChildren(QWidget):
             if occupato and hasattr(w, "clicked"):
                 w.setEnabled(False)
@@ -577,11 +578,11 @@ class PaginaImpostazioni(Pagina):
         ordine = self._campi_in_ordine()
         accesi = set(campi_scelti(imp.campi_listino))
         k, v = card()
-        v.addLayout(titolo_card("Dati degli articoli", "lista", AMBRA))
-        v.addWidget(descrizione("Scegli quali dati del listino vedere e in che ordine: valgono per il Magazzino, la "
+        v.addLayout(titolo_card(T("Dati degli articoli"), "lista", AMBRA))
+        v.addWidget(descrizione(T("Scegli quali dati del listino vedere e in che ordine: valgono per il Magazzino, la "
                                 "scheda dell'articolo, la ricerca nel preventivo e il PDF. Le frecce cambiano "
                                 "l'ordine. Le colonne in più dei listini che carichi (Marca, Modello…) compaiono qui "
-                                "da sole."))
+                                "da sole.")))
 
         def sposta(i, d):
             o = list(ordine)
@@ -595,14 +596,14 @@ class PaginaImpostazioni(Pagina):
             elif len(a) > 1:
                 a.discard(chiave)
             else:
-                self.ctx.avvisa("Lascia almeno un dato acceso")
+                self.ctx.avvisa(T("Lascia almeno un dato acceso"))
             self._salva_campi(ordine, a)
 
         def togli(chiave):
             nome = nome_campo_listino(chiave)
-            if not conferma(self.ctx.finestra, f"Togliere «{nome}» dall'elenco?",
-                            "Torna da sola se la ritrovo in un listino che carichi. I dati degli articoli non cambiano.",
-                            si="Togli"):
+            if not conferma(self.ctx.finestra, T("Togliere «{0}» dall'elenco?", nome),
+                            T("Torna da sola se la ritrovo in un listino che carichi. I dati degli articoli non cambiano."),
+                            si=T("Togli")):
                 return
             imp.togli_colonna_listino(nome)
             self._ordine_campi = [x for x in ordine if x != chiave]
@@ -611,10 +612,10 @@ class PaginaImpostazioni(Pagina):
         for i, chiave in enumerate(ordine):
             r = QHBoxLayout()
             r.setSpacing(6)
-            su = mini("su", "Più su", lambda _=False, i=i: sposta(i, -1))
+            su = mini("su", T("Più su"), lambda _=False, i=i: sposta(i, -1))
             su.setEnabled(i > 0)
             r.addWidget(su)
-            giu = mini("giu", "Più giù", lambda _=False, i=i: sposta(i, 1))
+            giu = mini("giu", T("Più giù"), lambda _=False, i=i: sposta(i, 1))
             giu.setEnabled(i < len(ordine) - 1)
             r.addWidget(giu)
             c = QCheckBox(nome_campo_listino(chiave))
@@ -623,8 +624,8 @@ class PaginaImpostazioni(Pagina):
             c.toggled.connect(lambda si, x=chiave: accendi(x, si))
             r.addWidget(c, 1)
             if e_colonna(chiave):
-                r.addWidget(pilla("dal file", AMBRA_SCURO))
-                r.addWidget(mini("chiudi", "Togli dall'elenco", lambda _=False, x=chiave: togli(x), GRIGIO_500))
+                r.addWidget(pilla(T("dal file"), AMBRA_SCURO))
+                r.addWidget(mini("chiudi", T("Togli dall'elenco"), lambda _=False, x=chiave: togli(x), GRIGIO_500))
             v.addLayout(r)
         b = QHBoxLayout()
 
@@ -632,7 +633,7 @@ class PaginaImpostazioni(Pagina):
             imp.salva_campi_listino([])
             self._ordine_campi = None
             self._rifai_campi()
-        b.addWidget(pulsante("Torna a quelli di serie", di_serie, "ripristina", ""))
+        b.addWidget(pulsante(T("Torna a quelli di serie"), di_serie, "ripristina", ""))
         b.addStretch(1)
         v.addLayout(b)
         return k
@@ -642,10 +643,10 @@ class PaginaImpostazioni(Pagina):
         from tkclienti.modelli import nome_altro_listino
         l = self.ctx.archivio.altri_listini()
         v.addSpacing(6)
-        v.addWidget(etichetta("ALTRI LISTINI", "titolosezione"))
-        v.addWidget(descrizione("Hai un altro listino (per esempio i prezzi nuovi di un fornitore)? Aggiungilo: i suoi "
-                                "articoli si sommano a quelli che hai già." if not l else
-                                "Per aggiornarne uno, aggiungi di nuovo il file con lo stesso nome."))
+        v.addWidget(etichetta(T("ALTRI LISTINI"), "titolosezione"))
+        v.addWidget(descrizione(T("Hai un altro listino (per esempio i prezzi nuovi di un fornitore)? Aggiungilo: i suoi "
+                                "articoli si sommano a quelli che hai già.") if not l else
+                                T("Per aggiornarne uno, aggiungi di nuovo il file con lo stesso nome.")))
         for origine, n in l:
             r = QHBoxLayout()
             r.setSpacing(8)
@@ -653,18 +654,18 @@ class PaginaImpostazioni(Pagina):
             t.setTextFormat(Qt.TextFormat.PlainText)
             t.setStyleSheet("font-size:14px; font-weight:700;")
             r.addWidget(t, 1)
-            r.addWidget(etichetta(f"{n} articoli", "piccolo"))
-            r.addWidget(mini("cestino", "Togli questo listino", lambda _=False, o=origine, x=n: self._togli_listino(o, x),
+            r.addWidget(etichetta(T("{0} articoli", n), "piccolo"))
+            r.addWidget(mini("cestino", T("Togli questo listino"), lambda _=False, o=origine, x=n: self._togli_listino(o, x),
                              ROSSO))
             v.addLayout(r)
         b = QHBoxLayout()
-        b.addWidget(pulsante("Aggiungi un altro listino", self._aggiungi_listino, "piu", "", AMBRA_SCURO))
+        b.addWidget(pulsante(T("Aggiungi un altro listino"), self._aggiungi_listino, "piu", "", AMBRA_SCURO))
         b.addStretch(1)
         v.addLayout(b)
 
     def _aggiungi_listino(self):
-        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, "Aggiungi un altro listino", self._cartella(),
-                                                  "Listino (*.xlsx *.csv);;Tutti i file (*)")
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, T("Aggiungi un altro listino"), self._cartella(),
+                                                  T("Listino (*.xlsx *.csv);;Tutti i file (*)"))
         if not percorso:
             return
         self._ricorda(percorso)
@@ -675,39 +676,39 @@ class PaginaImpostazioni(Pagina):
             with open(percorso, "rb") as fh:
                 dati = fh.read()
             return self.ctx.sincronia.importa_altro_listino(dati, lettura, os.path.splitext(nome)[0])
-        self._prova(lavoro, "Aggiungo il listino")
+        self._prova(lavoro, T("Aggiungo il listino"))
 
     def _togli_listino(self, origine, n):
         from tkclienti.modelli import nome_altro_listino
-        if not conferma(self.ctx.finestra, f"Togliere «{nome_altro_listino(origine)}»?",
-                        f"Vanno via i suoi {n} articoli. Gli altri listini e gli articoli aggiunti a mano restano. "
-                        f"I preventivi già fatti non cambiano.", si="Togli", tipo="cestino"):
+        if not conferma(self.ctx.finestra, T("Togliere «{0}»?", nome_altro_listino(origine)),
+                        T("Vanno via i suoi {0} articoli. Gli altri listini e gli articoli aggiunti a mano "
+                          "restano. I preventivi già fatti non cambiano.", n), si=T("Togli"), tipo="cestino"):
             return
         tolti = self.ctx.archivio.togli_altro_listino(origine)
-        self.ctx.avvisa(f"Listino tolto ({tolti} articoli)")
+        self.ctx.avvisa(T("Listino tolto ({0} articoli)", tolti))
         self.aggiorna()
 
     def _collega_listino(self):
-        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, "Collega il file del listino", self._cartella(),
-                                                  "Listino (*.xlsx *.csv);;Tutti i file (*)")
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, T("Collega il file del listino"), self._cartella(),
+                                                  T("Listino (*.xlsx *.csv);;Tutti i file (*)"))
         if not percorso:
             return
         self._ricorda(percorso)
-        self._prova(lambda: self.ctx.sincronia.collega_listino(percorso), "Collego il listino")
+        self._prova(lambda: self.ctx.sincronia.collega_listino(percorso), T("Collego il listino"))
 
     def _svuota_magazzino(self):
         n = self.ctx.archivio.n_articoli
-        if not conferma(self.ctx.finestra, "Svuotare il magazzino?",
-                        f"Cancella tutti i {n} articoli dal computer. Clienti e preventivi non si toccano. Puoi "
-                        f"ricaricare i prodotti dal file del listino.", si="Svuota", tipo="cestino"):
+        if not conferma(self.ctx.finestra, T("Svuotare il magazzino?"),
+                        T("Cancella tutti i {0} articoli dal computer. Clienti e preventivi non si toccano. "
+                          "Puoi ricaricare i prodotti dal file del listino.", n), si=T("Svuota"), tipo="cestino"):
             return
         self.ctx.archivio.elimina_tutti_articoli()
-        self.ctx.avvisa("Magazzino svuotato")
+        self.ctx.avvisa(T("Magazzino svuotato"))
         self.aggiorna()
 
     def _scollega(self, d):
         self.ctx.impostazioni.scollega(d)
-        self.ctx.avvisa("File scollegato: i dati restano nel computer")
+        self.ctx.avvisa(T("File scollegato: i dati restano nel computer"))
         self.aggiorna()
 
     def _card_dati(self, d, titolo, descrizione, icona, colore, contatore):
@@ -720,31 +721,31 @@ class PaginaImpostazioni(Pagina):
             v.addWidget(info_riga(*contatore))
             b = QHBoxLayout()
             b.setSpacing(8)
-            b.addWidget(pulsante("Importa", lambda: self._importa(d), "scarica", "", colore))
-            b.addWidget(pulsante("Esporta", lambda: self._esporta(d), "carica", ""))
+            b.addWidget(pulsante(T("Importa"), lambda: self._importa(d), "scarica", "", colore))
+            b.addWidget(pulsante(T("Esporta"), lambda: self._esporta(d), "carica", ""))
             v.addLayout(b)
         elif cfg.collegato:
-            v.addWidget(info_riga("File", cfg.nome))
-            v.addWidget(info_riga("Ultimo salvataggio", data_ora(cfg.ultimo) if cfg.ultimo > 0 else "—"))
+            v.addWidget(info_riga(T("File"), cfg.nome))
+            v.addWidget(info_riga(T("Ultimo salvataggio"), data_ora(cfg.ultimo) if cfg.ultimo > 0 else "—"))
             v.addWidget(info_riga(*contatore))
             v.addWidget(self._interruttore(d))
             b = QHBoxLayout()
             b.setSpacing(8)
-            b.addWidget(pulsante("Carica nel file ora", lambda: self._prova(lambda: s.salva(d), "Salvo il file"),
+            b.addWidget(pulsante(T("Carica nel file ora"), lambda: self._prova(lambda: s.salva(d), T("Salvo il file")),
                                  "carica", "accento", "#ffffff"))
-            b.addWidget(pulsante("Scarica dal file", lambda: self._scarica(d), "scarica", "", colore))
+            b.addWidget(pulsante(T("Scarica dal file"), lambda: self._scarica(d), "scarica", "", colore))
             v.addLayout(b)
             b = QHBoxLayout()
             b.setSpacing(8)
-            b.addWidget(pulsante("Cambia file collegato", lambda: self._collega_esistente(d), "scambia", ""))
-            b.addWidget(pulsante("Scollega il file", lambda: self._scollega(d), "chiudi", "", ROSSO))
+            b.addWidget(pulsante(T("Cambia file collegato"), lambda: self._collega_esistente(d), "scambia", ""))
+            b.addWidget(pulsante(T("Scollega il file"), lambda: self._scollega(d), "chiudi", "", ROSSO))
             v.addLayout(b)
         else:
             b = QHBoxLayout()
             b.setSpacing(8)
-            b.addWidget(pulsante("Collega file esistente", lambda: self._collega_esistente(d), "collega", "accento",
+            b.addWidget(pulsante(T("Collega file esistente"), lambda: self._collega_esistente(d), "collega", "accento",
                                  "#ffffff"))
-            b.addWidget(pulsante("Crea un file nuovo", lambda: self._crea_nuovo(d), "piu", "", colore))
+            b.addWidget(pulsante(T("Crea un file nuovo"), lambda: self._crea_nuovo(d), "piu", "", colore))
             v.addLayout(b)
         if occupato:
             for w in k.findChildren(QWidget):
@@ -753,37 +754,37 @@ class PaginaImpostazioni(Pagina):
         return k
 
     def _collega_esistente(self, d):
-        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, f"Collega il file {NOMI_FILE[d]}",
-                                                  self._cartella(), "File JSON (*.json);;Tutti i file (*)")
+        percorso, _ = QFileDialog.getOpenFileName(self.ctx.finestra, T("Collega il file {0}", NOMI_FILE[d]),
+                                                  self._cartella(), T("File JSON (*.json);;Tutti i file (*)"))
         if not percorso:
             return
         self._ricorda(percorso)
-        self._prova(lambda: self.ctx.sincronia.collega_esistente(d, percorso), "Collego il file")
+        self._prova(lambda: self.ctx.sincronia.collega_esistente(d, percorso), T("Collego il file"))
 
     def _crea_nuovo(self, d):
-        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, f"Crea il file {NOMI_FILE[d]}",
-                                                  os.path.join(self._cartella(), NOMI_FILE[d]), "File JSON (*.json)")
+        percorso, _ = QFileDialog.getSaveFileName(self.ctx.finestra, T("Crea il file {0}", NOMI_FILE[d]),
+                                                  os.path.join(self._cartella(), NOMI_FILE[d]), T("File JSON (*.json)"))
         if not percorso:
             return
         self._ricorda(percorso)
-        self._prova(lambda: self.ctx.sincronia.collega_nuovo(d, percorso), "Creo il file")
+        self._prova(lambda: self.ctx.sincronia.collega_nuovo(d, percorso), T("Creo il file"))
 
     def _scarica(self, d):
         cfg = self.ctx.impostazioni.file(d)
-        cosa = ("I clienti e l'intestazione del PDF del computer verranno SOSTITUITI. Articoli e preventivi restano."
+        cosa = (T("I clienti e l'intestazione del PDF del computer verranno SOSTITUITI. Articoli e preventivi restano.")
                 if d == CLIENTI else
-                "Preventivi, righe e movimenti del computer verranno SOSTITUITI. Clienti e articoli restano.")
-        if not conferma(self.ctx.finestra, "Scaricare dal file?", f"Legge «{cfg.nome}». {cosa}", si="Scarica"):
+                T("Preventivi, righe e movimenti del computer verranno SOSTITUITI. Clienti e articoli restano."))
+        if not conferma(self.ctx.finestra, T("Scaricare dal file?"), T("Legge «{0}». {1}", cfg.nome, cosa), si=T("Scarica")):
             return
-        self._prova(lambda: self.ctx.sincronia.scarica(d), "Leggo il file")
+        self._prova(lambda: self.ctx.sincronia.scarica(d), T("Leggo il file"))
 
     def _card_cartella(self):
         k, v = card()
-        v.addLayout(titolo_card("Come funziona con il telefono", "scambia", NAVY_3))
+        v.addLayout(titolo_card(T("Come funziona con il telefono"), "scambia", NAVY_3))
         v.addWidget(_descrizione(
-            "Metti i tre file in una cartella di Dropbox, Google Drive o OneDrive sincronizzata sul computer e "
+            T("Metti i tre file in una cartella di Dropbox, Google Drive o OneDrive sincronizzata sul computer e "
             "collegali qui. Nell'app tk-clienti del telefono collega gli stessi file dal cloud: clienti, preventivi "
             "e listino restano uguali sui due.\n\nOgni modifica si salva nel file dopo 2 minuti (e sempre alla "
             "chiusura); quando torni sulla finestra tk-clienti rilegge i file se il telefono li ha cambiati. F5 "
-            "sincronizza tutto subito."))
+            "sincronizza tutto subito.")))
         return k

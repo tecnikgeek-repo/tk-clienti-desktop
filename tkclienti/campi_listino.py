@@ -6,18 +6,19 @@ import re
 
 from tkclienti.campi_cliente import campi_compilati, leggi_campi
 from tkclienti.formati import euro, numero
+from tkclienti.lingua import T
 
 # i dati fissi dell'articolo: chiave → nome
 CAMPI_FISSI_LISTINO = {
-    "codice": "Codice",
-    "descrizione": "Descrizione",
-    "prezzo": "Prezzo del preventivo",
-    "prezzo_listino": "Prezzo di listino",
-    "prezzo_rivenditore": "Prezzo rivenditore",
-    "giacenza": "Giacenza",
+    "codice": T("Codice"),
+    "descrizione": T("Descrizione"),
+    "prezzo": T("Prezzo del preventivo"),
+    "prezzo_listino": T("Prezzo di listino"),
+    "prezzo_rivenditore": T("Prezzo rivenditore"),
+    "giacenza": T("Giacenza"),
     "unita_misura": "U.M.",
-    "ean13": "EAN13",
-    "pagina": "Pagina",
+    "ean13": T("EAN13"),
+    "pagina": T("Pagina"),
 }
 
 # quelli che si vedono finché non si sceglie niente: come le versioni di prima
@@ -92,8 +93,7 @@ def frase_colonne_nuove(nuove):
     """Avviso dopo il caricamento di un listino con colonne mai viste ('' = nessuna)."""
     if not nuove:
         return ""
-    return (f". {'Colonna nuova' if len(nuove) == 1 else 'Colonne nuove'}: {', '.join(nuove[:6])}"
-            f"{'…' if len(nuove) > 6 else ''} (per vederle: Impostazioni › Dati degli articoli)")
+    return (T(". {0}: {1}{2} (per vederle: Impostazioni › Dati degli articoli)", T('Colonna nuova') if len(nuove) == 1 else T('Colonne nuove'), ', '.join(nuove[:6]), '…' if len(nuove) > 6 else ''))
 
 
 def campi_disponibili(colonne):

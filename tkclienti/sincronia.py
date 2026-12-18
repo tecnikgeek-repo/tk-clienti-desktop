@@ -18,9 +18,10 @@ from tkclienti.formati import adesso
 from tkclienti.impostazioni import ConfigFile
 from tkclienti.listino import hash_articoli, leggi_listino, scrivi_xlsx
 from tkclienti.modelli import ORIGINE_LISTINO, da_altro_listino, origine_altro_listino
+from tkclienti.lingua import T
 
 RITARDO = 120  # secondi tra la modifica e il salvataggio
-NOMI = {LISTINO: "Listino", CLIENTI: "Clienti", PREVENTIVI: "Preventivi"}
+NOMI = {LISTINO: "Listino", CLIENTI: T("Clienti"), PREVENTIVI: T("Preventivi")}
 
 
 class Esito:
@@ -63,12 +64,12 @@ def frase_errore(frase, e):
     if isinstance(e, Avviso):
         return f"{frase} {e}"
     if isinstance(e, PermissionError):
-        return f"{frase} Il file è aperto in un altro programma o non si può scrivere: chiudilo e riprova."
+        return T("{0} Il file è aperto in un altro programma o non si può scrivere: chiudilo e riprova.", frase)
     if isinstance(e, FileNotFoundError):
-        return f"{frase} Il file non c'è più: è stato spostato o cancellato? Collegalo di nuovo dalle Impostazioni."
+        return T("{0} Il file non c'è più: è stato spostato o cancellato? Collegalo di nuovo dalle Impostazioni.", frase)
     if isinstance(e, OSError):
-        return f"{frase} Il file non è raggiungibile: controlla che la cartella del cloud sia sincronizzata."
-    return f"{frase} Riprova; se succede ancora, scrivi a TecnikGeek."
+        return T("{0} Il file non è raggiungibile: controlla che la cartella del cloud sia sincronizzata.", frase)
+    return T("{0} Riprova; se succede ancora, scrivi a TecnikGeek.", frase)
 
 
 class Sincronia:
@@ -162,43 +163,43 @@ class Sincronia:
             return Esito(False, f"Sincronizzazione {nome.lower()} spenta")
         # programma appena installato: non si cancella il file, prima lo si scarica
         if d == CLIENTI and not self.archivio.clienti:
-            return Esito(False, "Bloccato: nessun cliente nel computer. Usa «Scarica dal file» per riprenderli.")
+            return Esito(False, T("Bloccato: nessun cliente nel computer. Usa «Scarica dal file» per riprenderli."))
         if d == PREVENTIVI and not self.archivio.preventivi and not self.archivio.tutti_movimenti():
-            return Esito(False, "Bloccato: nessun preventivo nel computer. Usa «Scarica dal file» per riprenderli.")
+            return Esito(False, T("Bloccato: nessun preventivo nel computer. Usa «Scarica dal file» per riprenderli."))
         self._attese.pop(d, None)
         c = self.contenuto(d)
         if c.hash == cfg.hash:
             cfg.ultimo = adesso()
             self.impostazioni.salva_file(d, cfg)
-            return Esito(True, f"{nome} già aggiornati", c.conteggi)
+            return Esito(True, T("{0} già aggiornati", nome), c.conteggi)
         info = scrivi_file(cfg.percorso, c.byte)
         cfg.ultimo = info.modificato if info else adesso()
         cfg.hash = c.hash
         self.impostazioni.salva_file(d, cfg)
-        return Esito(True, f"{nome} salvati nel file", c.conteggi)
+        return Esito(True, T("{0} salvati nel file", nome), c.conteggi)
 
     def _salva_listino(self, forza):
         cfg = self.impostazioni.file(LISTINO)
         if not cfg.collegato:
-            return Esito(False, "Nessun file del listino collegato")
+            return Esito(False, T("Nessun file del listino collegato"))
         if not cfg.abilitato and not forza:
-            return Esito(False, "Sincronizzazione del listino spenta")
+            return Esito(False, T("Sincronizzazione del listino spenta"))
         self._attese.pop(LISTINO, None)
         # nel file del listino principale non finiscono gli articoli dei listini in più (hanno il loro file)
         articoli = [a for a in self.archivio.tutti_articoli() if not da_altro_listino(a.origine)]
         if not articoli:
-            return Esito(False, "Nessun articolo da scrivere")
+            return Esito(False, T("Nessun articolo da scrivere"))
         if not cfg.nome.lower().endswith(".xlsx"):
-            return Esito(False, "Si può riscrivere solo un foglio di calcolo .xlsx: il CSV si aggiorna a mano")
+            return Esito(False, T("Si può riscrivere solo un foglio di calcolo .xlsx: il CSV si aggiorna a mano"))
         h = hash_articoli(articoli)
         if h == cfg.hash:
-            return Esito(True, f"Listino già aggiornato ({len(articoli)} articoli)", {"articoli": len(articoli)})
+            return Esito(True, T("Listino già aggiornato ({0} articoli)", len(articoli)), {"articoli": len(articoli)})
         info = scrivi_file(cfg.percorso, scrivi_xlsx(articoli))
         cfg.modificato = info.modificato if info else adesso()
         cfg.dimensione = info.dimensione if info else 0
         cfg.hash = h
         self.impostazioni.salva_file(LISTINO, cfg)
-        return Esito(True, f"Foglio di calcolo aggiornato ({len(articoli)} articoli)", {"articoli": len(articoli)})
+        return Esito(True, T("Foglio di calcolo aggiornato ({0} articoli)", len(articoli)), {"articoli": len(articoli)})
 
     # ───────────────────────── lettura ─────────────────────────
     def listino_da_file(self, forza=True):
@@ -206,17 +207,17 @@ class Sincronia:
         def lavoro():
             cfg = self.impostazioni.file(LISTINO)
             if not cfg.collegato:
-                return Esito(False, "Nessun file collegato")
+                return Esito(False, T("Nessun file collegato"))
             if not cfg.abilitato and not forza:
-                return Esito(True, "Sincronizzazione spenta")
+                return Esito(True, T("Sincronizzazione spenta"))
             info = info_file(cfg.percorso)
             if info is None:
-                return Esito(False, "File del listino non raggiungibile")
+                return Esito(False, T("File del listino non raggiungibile"))
             if not forza and cfg.ultimo > 0:
                 stessa_data = 0 < info.modificato <= cfg.modificato
                 stessa_dim = info.dimensione > 0 and info.dimensione == cfg.dimensione
                 if stessa_data and (stessa_dim or cfg.dimensione == 0):
-                    return Esito(True, "Listino già aggiornato")
+                    return Esito(True, T("Listino già aggiornato"))
             esito = self._importa_listino(leggi_file(cfg.percorso), info.nome)
             cfg.nome, cfg.ultimo = info.nome, adesso()
             cfg.modificato, cfg.dimensione = info.modificato, info.dimensione
@@ -236,11 +237,9 @@ class Sincronia:
         if lettura.codici_visti and not lettura.errori:
             tolti = self.archivio.togli_listino_assenti(lettura.codici_visti, origine)
         if lettura.errori:
-            return Esito(False, f"Aggiornato con avvisi: {len(lettura.errori)} righe ignorate ({lettura.errori[0]})"
-                                f"{avviso_colonne}",
+            return Esito(False, T("Aggiornato con avvisi: {0} righe ignorate ({1}){2}", len(lettura.errori), lettura.errori[0], avviso_colonne),
                          {"articoli": scritti, "righe": lettura.totali})
-        return Esito(True, f"Listino aggiornato: {scritti} articoli su {lettura.totali} righe"
-                           f"{f', tolti {tolti} non più nel file' if tolti else ''}{avviso_colonne}",
+        return Esito(True, T("Listino aggiornato: {0} articoli su {1} righe{2}{3}", scritti, lettura.totali, T(", tolti {0} non più nel file", tolti) if tolti else '', avviso_colonne),
                      {"articoli": scritti, "righe": lettura.totali})
 
     def importa_listino_byte(self, dati, nome):
@@ -285,16 +284,14 @@ class Sincronia:
                 tenuti = self.archivio.sostituisci_clienti(clienti)
                 if intestazione is not None:
                     self.impostazioni.salva_intestazione(intestazione)
-                return Esito(True, f"Clienti ripresi dal file: {len(clienti)}"
-                                   f"{f' (+ {tenuti} che hanno preventivi nel computer)' if tenuti else ''}",
+                return Esito(True, T("Clienti ripresi dal file: {0}{1}", len(clienti), T(" (+ {0} che hanno preventivi nel computer)", tenuti) if tenuti else ''),
                              {"clienti": len(clienti), "tenuti": tenuti})
             prev, righe, mov = leggi_file_preventivi(dati)
             saltati = self.archivio.sostituisci_preventivi(prev, righe, mov)
-            return Esito(True, f"Preventivi ripresi dal file: {len(prev)} ({len(righe)} righe)"
-                               f"{f' · {saltati} movimenti di articoli che qui non ci sono' if saltati else ''}",
+            return Esito(True, T("Preventivi ripresi dal file: {0} ({1} righe){2}", len(prev), len(righe), T(" · {0} movimenti di articoli che qui non ci sono", saltati) if saltati else ''),
                          {"preventivi": len(prev), "righe": len(righe), "tenuti": 0})
         except Exception as e:  # noqa: BLE001
-            return Esito(False, frase_errore("Non sono riuscito a riprendere i dati dal file.", e))
+            return Esito(False, frase_errore(T("Non sono riuscito a riprendere i dati dal file."), e))
 
     def scarica_se_piu_nuovo(self, d):
         """Se il file è più nuovo e nel computer non ci sono modifiche da salvare, lo importa."""
@@ -307,10 +304,9 @@ class Sincronia:
                 return None
             locale = self.contenuto(d).hash
             if cfg.hash and locale != cfg.hash:
-                return Esito(False, f"{NOMI[d]} del computer non ancora salvati: prima «Carica nel file ora», "
-                                    "poi «Scarica dal file»")
+                return Esito(False, T("{0} del computer non ancora salvati: prima «Carica nel file ora», poi «Scarica dal file»", NOMI[d]))
             e = self._scarica(d)
-            return Esito(True, f"{NOMI[d]} aggiornati dal file", e.conteggi) if e.ok else e
+            return Esito(True, T("{0} aggiornati dal file", NOMI[d]), e.conteggi) if e.ok else e
         return self._in_fila(d, lavoro)
 
     def collega_esistente(self, d, percorso):
@@ -321,7 +317,7 @@ class Sincronia:
         vuoto = not self.archivio.clienti if d == CLIENTI else not self.archivio.preventivi
         if vuoto:
             return self.scarica(d)
-        return Esito(True, "File collegato. Usa «Scarica dal file» per prenderne i dati.")
+        return Esito(True, T("File collegato. Usa «Scarica dal file» per prenderne i dati."))
 
     def collega_nuovo(self, d, percorso):
         """Collega un file nuovo e ci scrive i dati del computer."""
@@ -343,8 +339,8 @@ class Sincronia:
         cl = self.impostazioni.file(LISTINO)
         if cl.collegato:
             letto = self.listino_da_file()
-            parti.append(f"Listino: {letto.conteggi.get('articoli', 0)} articoli" if letto.ok
-                         else f"Listino: {letto.messaggio}")
+            parti.append(T("Listino: {0} articoli", letto.conteggi.get('articoli', 0)) if letto.ok
+                         else T("Listino: {0}", letto.messaggio))
             if cl.nome.lower().endswith(".xlsx"):
                 scritto = self.salva(LISTINO)
                 if not scritto.ok:
@@ -354,7 +350,7 @@ class Sincronia:
                 continue
             giu = self.scarica_se_piu_nuovo(d)
             if giu is not None:
-                parti.append(f"{NOMI[d]} scaricati" if giu.ok else giu.messaggio)
+                parti.append(T("{0} scaricati", NOMI[d]) if giu.ok else giu.messaggio)
             su = self.salva(d)
             parti.append(f"{NOMI[d]}: ok" if su.ok else su.messaggio)
-        return " · ".join(parti) if parti else "Nessun file collegato: collegali dalle Impostazioni"
+        return " · ".join(parti) if parti else T("Nessun file collegato: collegali dalle Impostazioni")
