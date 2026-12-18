@@ -45,7 +45,7 @@ def riempi(archivio, impostazioni):
         imp, iva, tot = calcola_totali(righe, IVA, 0.0)
         p = Preventivo(numero=f"{data.year}-{i + 1:03d}", clienteId=ids[i % len(ids)],
                        data=int(data.timestamp() * 1000), totaleImponibile=imp, totaleIva=iva, totale=tot,
-                       ivaPercentuale=IVA,
+                       ivaPercentuale=IVA, commissionePerc=5.0,
                        stato=stati[i % len(stati)], note=D["note"] if i % 3 == 0 else "")
         archivio.salva_preventivo(p, righe)
     archivio.ricarica()

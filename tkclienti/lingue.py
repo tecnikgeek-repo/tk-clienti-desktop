@@ -1653,13 +1653,6 @@ TESTI = {
         'нет: подключите другие с тем же адресом почты',
         '无：请用同一邮箱连接其他设备',
     ),
-    '{0}, ultimo invio {1}': (
-        '{0}, last upload {1}',
-        '{0}, dernier envoi {1}',
-        '{0}, último envío {1}',
-        '{0}, последняя отправка {1}',
-        '{0} 台，上次发送 {1}',
-    ),
     'Ricollega Google Drive': (
         'Reconnect Google Drive',
         'Reconnecter Google Drive',
@@ -4103,20 +4096,6 @@ TESTI = {
         'Клиенты, прайс-лист и сметы в PDF',
         '客户、价目表和 PDF 报价单',
     ),
-    'Si è verificato un errore. Il dettaglio è nel file tk-clienti.log.': (
-        'An error occurred. The details are in the file tk-clienti.log.',
-        "Une erreur s'est produite. Les détails sont dans le fichier tk-clienti.log.",
-        'Se ha producido un error. El detalle está en el archivo tk-clienti.log.',
-        'Произошла ошибка. Подробности в файле tk-clienti.log.',
-        '发生错误。详细信息见 tk-clienti.log 文件。',
-    ),
-    'Riga {0}': (
-        'Row {0}',
-        'Ligne {0}',
-        'Fila {0}',
-        'Строка {0}',
-        '第 {0} 行',
-    ),
     ', ultimo invio {0}': (
         ', last upload {0}',
         ', dernier envoi {0}',
@@ -4166,34 +4145,6 @@ TESTI = {
         'напр. 5',
         '例如 5',
     ),
-    'Colore': (
-        'Colour',
-        'Couleur',
-        'Color',
-        'Цвет',
-        '颜色',
-    ),
-    'risposta del server non valida': (
-        'invalid server response',
-        'réponse du serveur non valide',
-        'respuesta del servidor no válida',
-        'недопустимый ответ сервера',
-        '服务器响应无效',
-    ),
-    'il file scaricato non è integro (verifica SHA-256 non riuscita). Riprova.': (
-        'the downloaded file is damaged (SHA-256 check failed). Try again.',
-        'le fichier téléchargé est endommagé (échec de la vérification SHA-256). Réessayez.',
-        'el archivo descargado está dañado (falló la comprobación SHA-256). Vuelve a intentarlo.',
-        'загруженный файл повреждён (проверка SHA-256 не пройдена). Повторите попытку.',
-        '下载的文件已损坏（SHA-256 校验失败）。请重试。',
-    ),
-    "Installazione dell'aggiornamento": (
-        'Installing the update',
-        'Installation de la mise à jour',
-        'Instalando la actualización',
-        'Установка обновления',
-        '正在安装更新',
-    ),
     'Copia': (
         'Copy',
         'Copier',
@@ -4238,7 +4189,7 @@ TESTI = {
     ),
     'Aiutami a contare le installazioni: una volta al giorno il programma invia il suo nome, la versione e il sistema operativo, con un codice casuale. Niente file, nomi, email o contenuti. Puoi cambiare idea quando vuoi, nelle Impostazioni o in Informazioni.': (
         'Help me count installations: once a day the program sends its name, version and operating system, with a random code. No files, names, emails or contents. You can change your mind at any time, in Settings or About.',
-        "Aidez-moi à compter les installations\xa0: une fois par jour, le programme envoie son nom, sa version et le système d'exploitation, avec un code aléatoire. Aucun fichier, nom, e-mail ou contenu. Vous pouvez changer d'avis à tout moment, dans les Réglages ou À propos.",
+        "Aidez-moi à compter les installations\xa0: une fois par jour, le programme envoie son nom, sa version et le système d'exploitation, avec un code aléatoire. Aucun fichier, nom, e-mail ou contenu. Vous pouvez changer d'avis à tout moment, dans les Paramètres ou À propos.",
         'Ayúdame a contar las instalaciones: una vez al día el programa envía su nombre, la versión y el sistema operativo, con un código aleatorio. Ni archivos, ni nombres, ni correos, ni contenidos. Puedes cambiar de idea cuando quieras, en Ajustes o en Información.',
         'Помогите посчитать установки: раз в день программа отправляет своё название, версию и операционную систему со случайным кодом. Никаких файлов, имён, адресов почты или содержимого. Изменить решение можно в любой момент в настройках или в разделе «О программе».',
         '帮我统计安装数量：程序每天发送一次其名称、版本和操作系统，并附带一个随机代码。不包含文件、姓名、电子邮件或任何内容。您可随时在“设置”或“关于”中更改。',

@@ -30,7 +30,7 @@ def riga_preventivo(ctx, p, mostra_cliente=True):
     col.setSpacing(2)
     r1 = QHBoxLayout()
     r1.setSpacing(8)
-    t = QLabel(f"N° {p.numero}")
+    t = QLabel(T("N° {0}", p.numero))
     t.setObjectName("nome")
     r1.addWidget(t)
     r1.addWidget(pilla_stato(p.stato))

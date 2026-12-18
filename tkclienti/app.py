@@ -321,7 +321,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(QIcon(render_icon(256)))
         self.resize(1320, 840)
-        self.setMinimumSize(1000, 660)
+        self.setMinimumSize(1080, 660)
 
         tela = QWidget(objectName="tela")
         self.setCentralWidget(tela)
