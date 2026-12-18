@@ -25,6 +25,12 @@ NAVY_3 = "#334155"
 COLORI_AVATAR = ["#2563EB", "#E39A2E", "#16A34A", "#7C3AED", "#DC2626", "#0E9AA7", "#DB2777", "#4F46E5"]
 COLORI_STATO = {"BOZZA": (GRIGIO_500, "#f1f5f9"), "INVIATO": (ACCENTO_SCURO, ACCENTO_CHIARO),
                 "ACCETTATO": (VERDE_SCURO, VERDE_CHIARO), "RIFIUTATO": (ROSSO, ROSSO_CHIARO)}
+# nei dati lo stato resta in italiano (lo legge anche il telefono): qui il nome da mostrare
+NOMI_STATO = {"BOZZA": T("Bozza"), "INVIATO": T("Inviato"), "ACCETTATO": T("Accettato"), "RIFIUTATO": T("Rifiutato")}
+
+
+def nome_stato(stato):
+    return NOMI_STATO.get(stato) or stato.capitalize()
 
 
 # ───────────────────────── card e testi ─────────────────────────
@@ -41,7 +47,7 @@ def pilla(testo, colore, fondo=None):
 
 def pilla_stato(stato):
     c, f = COLORI_STATO.get(stato, (GRIGIO_500, "#f1f5f9"))
-    return pilla(stato.capitalize(), c, f)
+    return pilla(nome_stato(stato), c, f)
 
 
 def codice_articolo(codice):

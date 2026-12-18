@@ -10,9 +10,27 @@ from tkclienti import APP_NAME, VERSION
 from tkclienti import tk_coppia, tk_coppia_nuvola as nuvola
 from tkclienti.modelli import Cliente
 from tkclienti.lingua import T
+from tkclienti.store import da_store
 
 TK_NOTE = "tk-note"
 PAGINA_SOFTWARE = "https://pietrodefilippis.it/software/"
+
+
+def _comando_store():
+    """Versione del Microsoft Store: tk-note ci apre con l'alias (AppxManifest.xml, «tk-clienti.exe»), che c'è finché
+    il pacchetto è installato e si avvia come un programma qualsiasi, anche da tk-note scaricato dal sito. Il file
+    dentro WindowsApps non si può avviare da fuori del pacchetto."""
+    from tkclienti import store
+    base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Microsoft", "WindowsApps")
+    famiglia = store.famiglia()
+    alias = os.path.join(base, famiglia, "tk-clienti.exe") if famiglia else ""
+    return [alias if alias and os.path.lexists(alias) else os.path.join(base, "tk-clienti.exe")]
+
+
+if da_store():
+    tk_coppia.comando_avvio = lambda run_py=None: _comando_store()
+    # dallo Store si propone tk-note dello Store, mai un programma da scaricare
+    PAGINA_SOFTWARE = "ms-windows-store://search/?query=tk-note%20TecnikGeek"
 
 
 def numero_whatsapp(tel):

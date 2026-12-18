@@ -21,7 +21,7 @@ import re
 import secrets
 import sys
 import time
-from tkclienti.lingua import T
+from tkclienti.lingua import LINGUA, T
 
 GIORNI_PRESENZA = 60
 GIORNI_MESSAGGI = 30
@@ -135,6 +135,9 @@ def data_ora_coppia(ms):
     """«5 dic 2026, 20:49»: la stessa data nelle card «Google Drive» e «In coppia» di tutte le app."""
     import datetime
     d = datetime.datetime.fromtimestamp(ms / 1000)
+    if LINGUA != "it":
+        from tkclienti.formati import data
+        return f"{data(ms)}, {d.hour:02d}:{d.minute:02d}"
     return f"{d.day} {_MESI_COPPIA[d.month - 1]} {d.year}, {d.hour:02d}:{d.minute:02d}"
 
 

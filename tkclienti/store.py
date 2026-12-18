@@ -24,6 +24,11 @@ def da_store():
     return bool(_nome("GetCurrentPackageFullName"))
 
 
+def famiglia():
+    """Nome della famiglia del pacchetto: la cartella degli alias di esecuzione in WindowsApps."""
+    return _nome("GetCurrentPackageFamilyName")
+
+
 def id_app():
     """Identificativo con cui Windows conosce l'app (serve per aprire la sua pagina in «App predefinite»)."""
     return _nome("GetCurrentApplicationUserModelId")

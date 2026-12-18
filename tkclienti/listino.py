@@ -182,13 +182,21 @@ def leggi_xlsx(dati, esistenti, origine=ORIGINE_LISTINO):
                 return intestazione.index(n)
         return -1
 
-    i_codice = indice(["codice"])
-    i_descr = indice(["descrizione", "denominazione"])
-    i_listino = indice(["prezzo_listino", "listino", "prezzo listino", "listino €", "listino euro", "prezzo"])
-    i_riv = indice(["prezzo_rivenditore", "rivenditore", "prezzo rivenditore", "netto"])
-    i_ean = indice(["ean13", "ean", "barcode"])
-    i_pag = indice(["pagina", "pagina_catalogo", "pagina catalogo", "pag."])
-    i_gia = indice(["giacenza", "stock", "qta", "quantita"])
+    # prima i nomi italiani (quelli del file scritto da tk-clienti e dal telefono), poi quelli delle altre lingue
+    i_codice = indice(["codice", "code", "sku", "item code", "référence", "reference", "réf.", "código", "codigo",
+                       "referencia", "артикул", "код", "编码", "货号", "产品编码"])
+    i_descr = indice(["descrizione", "denominazione", "description", "désignation", "descripción", "descripcion",
+                      "name", "описание", "наименование", "название", "描述", "名称", "品名"])
+    i_listino = indice(["prezzo_listino", "listino", "prezzo listino", "listino €", "listino euro", "prezzo",
+                        "list price", "price", "prix public", "prix", "precio de tarifa", "precio", "tarifa",
+                        "цена по прайсу", "цена", "标价", "价格", "单价"])
+    i_riv = indice(["prezzo_rivenditore", "rivenditore", "prezzo rivenditore", "netto", "reseller price",
+                    "trade price", "net price", "prix revendeur", "prix net", "precio de distribuidor", "precio neto",
+                    "цена для дилера", "оптовая цена", "经销价", "批发价"])
+    i_ean = indice(["ean13", "ean", "barcode", "code-barres", "código de barras", "штрихкод", "条形码", "条码"])
+    i_pag = indice(["pagina", "pagina_catalogo", "pagina catalogo", "pag.", "page", "página", "страница", "页码"])
+    i_gia = indice(["giacenza", "stock", "qta", "quantita", "quantity", "qty", "quantité", "existencias", "cantidad",
+                    "остаток", "количество", "库存", "库存量", "数量"])
     if i_codice < 0:
         return LetturaListino([], set(), len(righe) - 1, [T("Colonna 'codice' non trovata nell'intestazione")])
     colonne = _colonne_in_piu(titoli, {i_codice, i_descr, i_listino, i_riv, i_ean, i_pag, i_gia})

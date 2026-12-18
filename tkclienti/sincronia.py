@@ -21,7 +21,7 @@ from tkclienti.modelli import ORIGINE_LISTINO, da_altro_listino, origine_altro_l
 from tkclienti.lingua import T
 
 RITARDO = 120  # secondi tra la modifica e il salvataggio
-NOMI = {LISTINO: "Listino", CLIENTI: T("Clienti"), PREVENTIVI: T("Preventivi")}
+NOMI = {LISTINO: T("Listino"), CLIENTI: T("Clienti"), PREVENTIVI: T("Preventivi")}
 
 
 class Esito:
@@ -158,9 +158,9 @@ class Sincronia:
         cfg = self.impostazioni.file(d)
         nome = NOMI[d]
         if not cfg.collegato:
-            return Esito(False, f"File {nome.lower()} non collegato")
+            return Esito(False, T("File non collegato: {0}", nome))
         if not cfg.abilitato and not forza:
-            return Esito(False, f"Sincronizzazione {nome.lower()} spenta")
+            return Esito(False, T("Sincronizzazione spenta: {0}", nome))
         # programma appena installato: non si cancella il file, prima lo si scarica
         if d == CLIENTI and not self.archivio.clienti:
             return Esito(False, T("Bloccato: nessun cliente nel computer. Usa «Scarica dal file» per riprenderli."))
@@ -249,7 +249,7 @@ class Sincronia:
     def importa_altro_listino(self, dati, nome_file, nome=None):
         """Un listino in più (per esempio quello nuovo di un fornitore): resta accanto agli altri col nome del file;
         reimportare un file con lo stesso nome aggiorna solo i suoi articoli."""
-        nome = (nome or os.path.splitext(nome_file)[0]).strip() or "Listino"
+        nome = (nome or os.path.splitext(nome_file)[0]).strip() or T("Listino")
         return self._in_fila(LISTINO, lambda: self._importa_listino(dati, nome_file, origine_altro_listino(nome)))
 
     def collega_listino(self, percorso):
@@ -263,7 +263,7 @@ class Sincronia:
     def _scarica(self, d):
         cfg = self.impostazioni.file(d)
         if not cfg.collegato:
-            return Esito(False, f"File {NOMI[d].lower()} non collegato")
+            return Esito(False, T("File non collegato: {0}", NOMI[d]))
         dati = leggi_file(cfg.percorso)
         esito = self.importa_byte(d, dati)
         if not esito.ok:
@@ -330,7 +330,7 @@ class Sincronia:
             info = scrivi_file(percorso, c.byte)
             cfg.ultimo, cfg.hash = (info.modificato if info else adesso()), c.hash
             self.impostazioni.salva_file(d, cfg)
-            return Esito(True, f"File {NOMI[d].lower()} creato e collegato", c.conteggi)
+            return Esito(True, T("File creato e collegato: {0}", NOMI[d]), c.conteggi)
         return self.salva(d)
 
     # ───────────────────────── tutto insieme (F5) ─────────────────────────

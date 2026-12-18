@@ -12,6 +12,7 @@ import re
 LINGUE = (("en", "English"), ("fr", "Français"), ("es", "Español"), ("ru", "Русский"), ("zh", "中文"),
           ("it", "Italiano"))
 CODICI = tuple(c for c, _ in LINGUE)
+QT = {"en": "en_GB", "fr": "fr_FR", "es": "es_ES", "ru": "ru_RU", "zh": "zh_CN", "it": "it_IT"}  # QLocale
 PAYPAL = {"en": "en_US", "fr": "fr_FR", "es": "es_ES", "ru": "ru_RU", "zh": "zh_CN", "it": "it_IT"}
 _PEZZI = re.compile(r"^(\s*(?::\w+: ?)?\s*)(.*?)((?: \((?:Ctrl|⌘)\+[^)]*\)|\t.*)?\s*)$", re.S)
 
@@ -89,6 +90,19 @@ def T(testo, *valori):
     if LINGUA != "it":
         testo = cerca(testo, _TESTI) or testo
     return testo.format(*valori) if valori else testo
+
+
+def mostra(testo):
+    """Un testo che viene dai dati (stato, causale, unità di misura: salvati in italiano, li leggono anche il telefono
+    e tk-note): tradotto se lo conosciamo, altrimenti com'è."""
+    if LINGUA == "it" or not testo:
+        return testo
+    return cerca(testo, _TESTI) or testo
+
+
+def noti(*testi):
+    """Elenco dei testi salvati nei dati che mostra() sa tradurre: lo controlla tests/prova_lingue.py."""
+    return testi
 
 
 def in_lingua(testo, codice):

@@ -16,7 +16,16 @@ from tkclienti.grafica import GRIGIO_500, NAVY, StatoVuoto, avviso, conferma, ic
 from tkclienti.modelli import (ORIGINE_LISTINO, ORIGINE_MANUALE, Articolo, da_altro_listino, da_listino,
                                nome_altro_listino)
 from tkclienti.util import cartella_documenti_utente
-from tkclienti.lingua import T
+from tkclienti.lingua import T, mostra, noti
+
+# restano in italiano nei dati (li legge anche il telefono), si traducono solo a video
+noti("CARICO", "SCARICO", "CARICO manuale", "SCARICO manuale", "PZ")
+
+
+def _unita(testo):
+    """L'unità di misura scritta: quella di serie torna «PZ», com'è nei dati."""
+    t = testo.strip()
+    return "PZ" if not t or t.upper() == mostra("PZ").upper() else t
 
 PAGINA = 150
 
@@ -126,7 +135,7 @@ class PaginaMagazzino(Pagina):
             if chiave == "codice":
                 h.addWidget(codice_articolo(x.codice))
             elif chiave == "giacenza":
-                h.addWidget(pilla(f"{numero(x.giacenza)} {x.unitaMisura}", VERDE if x.giacenza > 0 else ROSSO))
+                h.addWidget(pilla(f"{numero(x.giacenza)} {mostra(x.unitaMisura)}", VERDE if x.giacenza > 0 else ROSSO))
             else:
                 p = QLabel(_corto_testo(x, chiave, val))
                 p.setTextFormat(Qt.TextFormat.PlainText)
@@ -171,7 +180,7 @@ class PaginaArticolo(Pagina):
         self.codice = Campo(T("Codice"), a.codice, maiuscolo=True)
         self.descrizione = Campo(T("Descrizione"), a.descrizione, righe=2)
         self.ean = Campo(T("EAN13"), a.ean13)
-        self.um = Campo("U.M.", a.unitaMisura or "PZ", maiuscolo=True)
+        self.um = Campo(T("U.M."), mostra(a.unitaMisura or "PZ"), maiuscolo=True)
         self.listino = Campo(T("Prezzo di listino €"), per_campo(a.prezzoListino) if not self.nuovo else "", numeri=True)
         self.rivenditore = Campo(T("Prezzo rivenditore € (quello del preventivo)"),
                                  per_campo(a.prezzoRivenditore) if not self.nuovo else "", numeri=True)
@@ -240,7 +249,7 @@ class PaginaArticolo(Pagina):
             h.addWidget(fr)
             col = QVBoxLayout()
             col.setSpacing(0)
-            t = QLabel(m.causale or m.tipo)
+            t = QLabel(mostra(m.causale or m.tipo))
             t.setStyleSheet(f"color:{NAVY}; font-size:13px; font-weight:700;")
             col.addWidget(t)
             s = QLabel(data_ora(m.data))
@@ -262,7 +271,7 @@ class PaginaArticolo(Pagina):
         a.codice = cod
         a.descrizione = self.descrizione.testo().strip()
         a.ean13 = self.ean.testo().strip()
-        a.unitaMisura = self.um.testo().strip() or "PZ"
+        a.unitaMisura = _unita(self.um.testo())
         a.prezzoListino = leggi_numero(self.listino.testo())
         a.prezzoRivenditore = leggi_numero(self.rivenditore.testo())
         a.giacenza = leggi_numero(self.giacenza.testo())
@@ -286,7 +295,7 @@ class PaginaArticolo(Pagina):
         self.delta.imposta("")
         self.causale.imposta("")
         self._movimenti()
-        self.ctx.avvisa(T("{0} registrato: giacenza {1} {2}", tipo, numero(self.a.giacenza), self.a.unitaMisura))
+        self.ctx.avvisa(T("{0} registrato: giacenza {1} {2}", mostra(tipo), numero(self.a.giacenza), mostra(self.a.unitaMisura)))
 
     def _elimina(self):
         if not conferma(self.ctx.finestra, T("Eliminare l'articolo?"),

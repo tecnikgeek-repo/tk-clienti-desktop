@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 
+os.environ.setdefault("TKCLIENTI_LINGUA", "it")  # le prove confrontano i testi italiani
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["TKCLIENTI_DATA"] = tempfile.mkdtemp(prefix="tkclienti-acc-")
 

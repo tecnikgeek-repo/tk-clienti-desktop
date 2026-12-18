@@ -77,6 +77,11 @@ def _contesto_ssl():
 _SSL = _contesto_ssl()
 
 
+# frasi dopo le quali nelle Impostazioni compare «Ricollega Google Drive»
+RICOLLEGA = (T("Ricollega Google Drive dalle Impostazioni."),
+             T("Ricollega Google Drive dalle Impostazioni: serve il permesso per la cartella scelta."))
+
+
 class Frase(Exception):
     """Errore da mostrare così com'è all'utente (già scritto in italiano semplice)."""
 
@@ -219,14 +224,14 @@ class AccessoGoogle:
             except Exception:
                 tok = None
             if not tok:
-                raise Frase(T("Ricollega Google Drive dalle Impostazioni."))
+                raise Frase(RICOLLEGA[0])
             cid, segreto = _credenziali_client()
             stato, _, corpo = _http("POST", "https://oauth2.googleapis.com/token", urllib.parse.urlencode({
                 "refresh_token": tok, "client_id": cid, "client_secret": segreto,
                 "grant_type": "refresh_token"}).encode(), {"Content-Type": "application/x-www-form-urlencoded"})
             j = json.loads(corpo or b"{}")
             if stato in (400, 401) and j.get("error") in ("invalid_grant", "unauthorized_client", "invalid_client"):
-                raise Frase(T("Ricollega Google Drive dalle Impostazioni."))
+                raise Frase(RICOLLEGA[0])
             if stato != 200:
                 raise ErroreRete(f"token {stato}")
             self._chiave, self._scade = j["access_token"], time.time() + int(j.get("expires_in", 3600)) - 60
@@ -275,7 +280,7 @@ class Drive:
             if self._chiave is None:
                 self._chiave = self.accesso.chiave()
                 if (self.cartella or self.per_cartelle) and not ha_permesso_cartella(self.accesso):
-                    raise Frase(T("Ricollega Google Drive dalle Impostazioni: serve il permesso per la cartella scelta."))
+                    raise Frase(RICOLLEGA[1])
                 self._chiave = self.accesso.chiave()
             stato, testa, corpo = _http(metodo, url, dati, {"Authorization": f"Bearer {self._chiave}",
                                                              **(intestazioni or {})}, tempo)

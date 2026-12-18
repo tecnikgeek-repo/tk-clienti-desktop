@@ -7,45 +7,28 @@ from datetime import datetime, timedelta
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
+from tkclienti import demo_dati
+from tkclienti.lingua import LINGUA
 from tkclienti.modelli import (ORIGINE_LISTINO, Articolo, Cliente, ConfigCommissione, Intestazione, Preventivo,
                                RigaPreventivo, calcola_totali)
 
-CLIENTI = [
-    ("Mario", "Rossi", "333 1234567", "mario.rossi@esempio.it", "Via Roma 12", "80100", "Napoli", "NA"),
-    ("Laura", "Bianchi", "347 7654321", "laura@esempio.it", "Corso Italia 5", "00100", "Roma", "RM"),
-    ("Edilizia Verde srl", "", "081 5550000", "info@ediliziaverde.it", "Via dei Mille 40", "80121", "Napoli", "NA"),
-    ("Giuseppe", "Esposito", "320 1112233", "", "Via Toledo 200", "80134", "Napoli", "NA"),
-    ("Anna", "Romano", "339 9988776", "anna.romano@esempio.it", "Piazza Garibaldi 3", "20100", "Milano", "MI"),
-    ("Bar Centrale", "", "081 4443322", "barcentrale@esempio.it", "Via Chiaia 18", "80132", "Napoli", "NA"),
-]
-
-ARTICOLI = [
-    ("RUB-001", "Rubinetto miscelatore cucina cromato", 89.0, 62.0, 14),
-    ("RUB-002", "Rubinetto lavabo monocomando", 64.0, 44.8, 8),
-    ("PIA-010", "Piatto doccia 80x120 ardesia bianco", 320.0, 224.0, 3),
-    ("BOX-120", "Box doccia cristallo 6 mm 120 cm", 540.0, 378.0, 2),
-    ("SAN-100", "Vaso sospeso con sedile rallentato", 210.0, 147.0, 5),
-    ("SAN-101", "Bidet sospeso", 160.0, 112.0, 5),
-    ("CAS-400", "Cassetta di scarico incasso", 135.0, 94.5, 0),
-    ("PIA-020", "Piastrella gres 60x60 grigio (mq)", 32.0, 22.4, 120),
-    ("COL-005", "Colla per piastrelle C2TE 25 kg", 18.0, 12.6, 40),
-    ("MAN-001", "Manodopera posa (ora)", 35.0, 35.0, 0),
-]
+D = demo_dati.DATI[LINGUA]
+IVA = {"en": 20.0, "fr": 20.0, "es": 21.0, "zh": 13.0}.get(LINGUA, 22.0)
 
 
 def riempi(archivio, impostazioni):
     random.seed(7)
+    nome, ind, cap, citta, prov, email, iban, piede = D["attivita"]
     impostazioni.salva_intestazione(Intestazione(
-        ragioneSociale="Idraulica Esempio di Paolo Neri", indirizzo="Via Garibaldi 1", cap="80100", citta="Napoli",
-        provincia="NA", piva="01234567890", telefono="081 0000000", email="info@idraulicaesempio.it",
-        iban="IT60X0542811101000000123456", noteFooter="Preventivo valido 30 giorni. Prezzi IVA esclusa."))
+        ragioneSociale=nome, indirizzo=ind, cap=cap, citta=citta, provincia=prov,
+        piva="01234567890" if LINGUA == "it" else "", email=email, iban=iban, noteFooter=piede))
     impostazioni.salva_commissione(ConfigCommissione(5.0))
     ids = []
-    for nome, cognome, tel, email, ind, cap, citta, prov in CLIENTI:
-        ids.append(archivio.salva_cliente(Cliente(nome=nome, cognome=cognome, telefono=tel, email=email,
+    for nome, cognome, email, ind, cap, citta, prov in D["clienti"]:
+        ids.append(archivio.salva_cliente(Cliente(nome=nome, cognome=cognome, email=email,
                                                   indirizzo=ind, cap=cap, citta=citta, provincia=prov)))
     articoli = [Articolo(codice=c, descrizione=d, prezzoListino=l, prezzoRivenditore=r, giacenza=g,
-                         origine=ORIGINE_LISTINO) for c, d, l, r, g in ARTICOLI]
+                         origine=ORIGINE_LISTINO) for c, d, l, r, g in demo_dati.articoli(LINGUA)]
     archivio.scrivi_listino(articoli)
     archivio.ricarica()
     tutti = archivio.tutti_articoli()
@@ -59,10 +42,11 @@ def riempi(archivio, impostazioni):
             righe.append(RigaPreventivo(ordine=k, codice=a.codice, descrizione=a.descrizione,
                                         quantita=random.choice([1, 1, 2, 3, 10]), unitaMisura=a.unitaMisura,
                                         prezzoUnitario=a.prezzoRivenditore, articoloId=a.id))
-        imp, iva, tot = calcola_totali(righe, 22.0, 0.0)
+        imp, iva, tot = calcola_totali(righe, IVA, 0.0)
         p = Preventivo(numero=f"{data.year}-{i + 1:03d}", clienteId=ids[i % len(ids)],
                        data=int(data.timestamp() * 1000), totaleImponibile=imp, totaleIva=iva, totale=tot,
-                       stato=stati[i % len(stati)], note="Consegna entro 15 giorni lavorativi." if i % 3 == 0 else "")
+                       ivaPercentuale=IVA,
+                       stato=stati[i % len(stati)], note=D["note"] if i % 3 == 0 else "")
         archivio.salva_preventivo(p, righe)
     archivio.ricarica()
 
@@ -73,7 +57,7 @@ def foto(app, win, base):
     win.resize(1360, 860)
     win.show()
     a = win.archivio
-    rossi = next(c for c in a.clienti if c.cognome == "Rossi")
+    rossi = next(c for c in a.clienti if c.cognome == D["clienti"][0][1])
     prev = next(p for p in a.preventivi if p.clienteId == rossi.id)
     art = a.articolo_per_codice("RUB-001")
     passi = []
@@ -119,10 +103,10 @@ def foto(app, win, base):
     def dati_scelti():
         """Dati degli articoli scelti nelle Impostazioni: colonne in più del listino, nell'ordine deciso."""
         x = a.articolo_per_codice("RUB-001")
-        x.campi = "Marca: Caleffi\nModello: Serie 500\nColore: giallo"
+        x.campi = "\n".join(f"{k}: {v}" for k, v in D["campi"])
         a.scrivi_listino([x])
-        win.impostazioni.aggiungi_colonne_listino(["Marca", "Modello", "Colore"])
-        win.impostazioni.salva_campi_listino(["codice", "prezzo", "col:Marca", "descrizione", "col:Modello"])
+        win.impostazioni.aggiungi_colonne_listino([k for k, _ in D["campi"]])
+        win.impostazioni.salva_campi_listino(["codice", "prezzo", f"col:{D['campi'][0][0]}", "descrizione", f"col:{D['campi'][1][0]}"])
         win.sezione("magazzino")
         win.radici["magazzino"].aggiorna()
     passo(dati_scelti, "magazzino-dati-scelti")

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
 from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.comuni import (AMBRA, VERDE, Campo, Pagina, apri_url, avatar, card, casella_ricerca, colonne,
                               griglia_campi, info_riga, pilla, pilla_stato, titolo_card, titolo_sezione)
-from tkclienti.formati import MESI, data, euro, euro_tondo, leggi_numero, per_campo, percentuale
+from tkclienti.formati import INIZIALI_MESI, MESI, data, euro, euro_tondo, leggi_numero, per_campo, percentuale
 from tkclienti.grafica import (GRIGIO_300, GRIGIO_400, GRIGIO_500, NAVY, Barre, StatoVuoto, avviso, conferma, ic, pulsante,
                                riepilogo)
 from tkclienti.modelli import Cliente
@@ -83,17 +83,17 @@ class PaginaHome(Pagina):
         mese = [p for p in anno if datetime.fromtimestamp(p.data / 1000).month == ora.month]
 
         def cifra(v):
-            return "••••• €" if nascoste else euro_tondo(v)
+            return (T("••••• €")) if nascoste else euro_tondo(v)
 
         n = len(mese)
         mesi = [sum(p.totale for p in anno if datetime.fromtimestamp(p.data / 1000).month == m) for m in range(1, 13)]
         self.corpo.addWidget(riepilogo(
             [(T("Preventivi del mese"), cifra(sum(p.totale for p in mese)),
-              f"{n} {'preventivo' if n == 1 else 'preventivi'} a {MESI[ora.month - 1]}", None),
+              T("1 preventivo a {0}", MESI[ora.month - 1]) if n == 1 else T("{0} preventivi a {1}", n, MESI[ora.month - 1]), None),
              (T("Anno {0}", ora.year), cifra(sum(p.totale for p in anno)), T("{0} in tutto", len(anno)), None),
              (T("Clienti"), len(a.clienti), T("in anagrafica"), lambda: self.ctx.sezione("clienti")),
              (T("Articoli"), a.n_articoli, T("a listino"), lambda: self.ctx.sezione("magazzino"))],
-            Barre(T("Preventivi {0}", ora.year), list(zip("GFMAMGLASOND", mesi)), ora.month - 1)))
+            Barre(T("Preventivi {0}", ora.year), list(zip(INIZIALI_MESI, mesi)), ora.month - 1)))
 
         w, (c1, c2) = colonne(1, 1)
         for icona, colore, titolo, sotto, k in (

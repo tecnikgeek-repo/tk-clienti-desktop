@@ -11,6 +11,7 @@ import time
 import traceback
 from datetime import datetime, timedelta, timezone
 
+os.environ.setdefault("TKCLIENTI_LINGUA", "it")  # le prove confrontano i testi italiani
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tkclienti.archivio import Archivio, apri_database, assegna_uid  # noqa: E402

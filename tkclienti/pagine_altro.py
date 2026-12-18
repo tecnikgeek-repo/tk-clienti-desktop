@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.archivio import CLIENTI, LISTINO, PREVENTIVI
@@ -18,7 +18,8 @@ from tkclienti.grafica import (GRIGIO_200, GRIGIO_300, GRIGIO_500, NAVY, NAVY_3,
 from tkclienti.modelli import BASE_IMPONIBILE, BASE_TOTALE, ConfigCommissione, Intestazione, commissione_preventivo
 from tkclienti import tk_coppia_nuvola as nuvola
 from tkclienti.util import cartella_documenti_utente
-from tkclienti.lingua import T
+from tkclienti import lingua
+from tkclienti.lingua import LINGUA, T, decimale
 
 
 # ───────────────────────── andamento ─────────────────────────
@@ -35,7 +36,7 @@ def _compatto(v):
     """«€1,2k», «€850»."""
     if v >= 1000:
         k = v / 1000
-        return f"€{int(k) if k % 1 == 0 else f'{k:.1f}'.replace('.', ',')}k"
+        return f"€{int(k) if k % 1 == 0 else decimale(f'{k:.1f}')}k"
     return f"€{int(v)}"
 
 
@@ -153,7 +154,7 @@ class PaginaAndamento(Pagina):
         if self.periodo == "giorni":
             oggi = date.today()
             giorni = [oggi - timedelta(days=i) for i in range(29, -1, -1)]
-            gruppi = [_Gruppo(f"{g.day:02d}/{g.month:02d}") for g in giorni]
+            gruppi = [_Gruppo(f"{g.month}/{g.day}" if LINGUA == "zh" else f"{g.day:02d}/{g.month:02d}") for g in giorni]
             indice = {g: i for i, g in enumerate(giorni)}
             for d in dati:
                 i = indice.get(d[0].date())
@@ -269,13 +270,20 @@ def _descrizione(testo):
     return l
 
 
+class _Tendina(QComboBox):
+    """La rotella scorre la pagina, non cambia la scelta."""
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+
 class PaginaImpostazioni(Pagina):
     def __init__(self, ctx):
         super().__init__(ctx, T("Impostazioni"))
         self.l_sotto.setText(T("Google Drive, commissione, listino, file e intestazione del PDF"))
         c = ctx.impostazioni.commissione
         self.perc = Campo(T("Percentuale predefinita (%)"), percentuale(c.percentuale_default)
-                          if c.percentuale_default > 0 else "", suggerimento="es. 5", numeri=True)
+                          if c.percentuale_default > 0 else "", suggerimento=T("es. 5"), numeri=True)
         self.base = c.base_calcolo
         self.campi = {}
         it = ctx.impostazioni.intestazione.per_json()
@@ -295,6 +303,7 @@ class PaginaImpostazioni(Pagina):
         self.box_su.setSpacing(12)
         sx.addLayout(self.box_su)
         sx.addWidget(self._card_commissione())
+        sx.addWidget(self._card_lingua())
         self.box_listino = QVBoxLayout()
         sx.addLayout(self.box_listino)
         self.box_campi = QVBoxLayout()
@@ -377,7 +386,7 @@ class PaginaImpostazioni(Pagina):
         altri, ultimo = intero("drive_altri"), intero("drive_ultimo_altri")
         v.addWidget(info_riga(T("Altri dispositivi"), T("nessuno: collega gli altri con la stessa email") if altri == 0 else
                               f"{altri}" + (T(", ultimo invio {0}", nuvola.data_ora_coppia(ultimo)) if ultimo else "")))
-        if r.esito.startswith("Ricollega"):
+        if r.da_ricollegare:
             v.addWidget(pulsante(T("Ricollega Google Drive"), ctx.collega_drive, "collega", "accento", "#ffffff"))
         b = QHBoxLayout()
         b.setSpacing(8)
@@ -457,6 +466,27 @@ class PaginaImpostazioni(Pagina):
         self.ctx.impostazioni.salva_commissione(ConfigCommissione(leggi_numero(self.perc.testo()), self.base))
         self.ctx.regista.fra_poco()
         self.ctx.avvisa(T("Commissione salvata"))
+
+    # ───────────────────────── lingua ─────────────────────────
+    def _card_lingua(self):
+        k, v = card()
+        v.addLayout(titolo_card(T("Lingua"), "sito", ACCENTO))
+        tendina = _Tendina()
+        for codice, nome in (("auto", T("Automatica")),) + lingua.LINGUE:
+            tendina.addItem(nome, codice)
+        tendina.setCurrentIndex(max(0, tendina.findData(lingua.scelta())))
+        tendina.activated.connect(lambda _: self._cambia_lingua(tendina.currentData()))
+        v.addWidget(tendina)
+        v.addWidget(_descrizione(T("Automatica = la stessa del computer")))
+        return k
+
+    def _cambia_lingua(self, codice):
+        if codice == lingua.scelta():
+            return
+        lingua.scegli(codice)
+        # il messaggio già nella lingua scelta: i testi cambiano alla prossima apertura
+        avviso(self.ctx.finestra, lingua.in_lingua("La lingua cambia alla prossima apertura di tk-clienti.",
+                                                   lingua.effettiva(codice)), tipo="ok")
 
     # ───────────────────────── intestazione ─────────────────────────
     def _card_intestazione(self):

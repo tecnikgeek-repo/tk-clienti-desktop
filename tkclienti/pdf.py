@@ -12,7 +12,7 @@ from PySide6.QtGui import (QColor, QFont, QFontDatabase, QFontMetricsF, QPageLay
 
 from tkclienti.formati import arrotonda, data_lunga, euro, numero
 from tkclienti.util import APP_ROOT
-from tkclienti.lingua import T
+from tkclienti.lingua import LINGUA, T, mostra
 
 
 def nome_file_pdf(p, c):
@@ -69,6 +69,8 @@ class Tela:
 
     def _font(self, dim, bold, spaziatura):
         f = QFont(famiglia())
+        if LINGUA == "zh":  # Roboto non ha il cinese: senza, Windows può scegliere un carattere giapponese
+            f.setFamilies([famiglia(), "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC"])
         f.setPointSizeF(dim * 72.0 / self.dpi)
         f.setBold(bold)
         f.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
@@ -137,10 +139,33 @@ class Tela:
         self.rett_tondo(70 * s + x, 55 * s + y, 8 * s, 8 * s, s, oro)
 
 
+_CINESE = re.compile("[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]")
+
+
+def _a_capo_cinese(testo, massimo):
+    """Il cinese non ha spazi: si va a capo fra un carattere e l'altro (ognuno largo il doppio), mai in mezzo a una
+    parola latina e senza cominciare la riga con un segno di punteggiatura."""
+    righe = []
+    for paragrafo in testo.split("\n"):
+        b, larga = "", 0
+        for pezzo in re.findall(r"[\x21-\u024f]+|\s+|.", paragrafo):
+            n = 2 if _CINESE.match(pezzo) else len(pezzo)
+            if b and larga + n > massimo and pezzo not in "，。；：、！？）》”%":
+                righe.append(b.rstrip())
+                b, larga = "", 0
+                if pezzo.isspace():
+                    continue
+            b, larga = b + pezzo, larga + n
+        righe.append(b)
+    return righe
+
+
 def _a_capo(testo, massimo):
     """A capo per numero di caratteri, come l'app (rispetta gli a capo scritti)."""
     if not testo.strip():
         return [""]
+    if _CINESE.search(testo):
+        return _a_capo_cinese(testo, massimo)
     righe = []
     for paragrafo in testo.split("\n"):
         b = ""
@@ -262,12 +287,12 @@ def _testata(t, it, p, ridotta):
             bold=True, spaziatura=.02)
     if not ridotta:
         info = " · ".join(s for s in (it.indirizzo, f"{it.cap} {it.citta} {it.provincia}".strip(),
-                                      f"T {it.telefono}" if it.telefono.strip() else "", it.email) if s.strip())
+                                      T("T {0}", it.telefono) if it.telefono.strip() else "", it.email) if s.strip())
         t.testo(info, MARG_X + 38, MARG_SU + 26, 9, colore=TESTO2)
         if it.piva.strip():
             t.testo(T("P.IVA {0}", it.piva), MARG_X + 38, MARG_SU + 38, 9, colore=TESTO2)
     t.testo(T("PREVENTIVO"), PAG_W - MARG_X, MARG_SU + 16, 22, bold=True, colore=NAVY, a="dx", spaziatura=.08)
-    t.testo(f"N° {p.numero}", PAG_W - MARG_X, MARG_SU + 34, 13, bold=True, colore=ACCENTO, a="dx")
+    t.testo(T("N° {0}", p.numero), PAG_W - MARG_X, MARG_SU + 34, 13, bold=True, colore=ACCENTO, a="dx")
     t.linea(MARG_X, banda, PAG_W - MARG_X, banda, 2, ACCENTO)
     if ridotta:
         return banda + 16
@@ -294,7 +319,7 @@ def _destinatario(t, y0, c):
     r = y0 + 50
     for riga in (c.indirizzo_completo,
                  " · ".join(s for s in (T("P.IVA {0}", c.piva) if c.piva.strip() else "",
-                                        f"CF {c.codiceFiscale}" if c.codiceFiscale.strip() else "") if s),
+                                        T("CF {0}", c.codiceFiscale) if c.codiceFiscale.strip() else "") if s),
                  " · ".join(s for s in (c.telefono, c.email) if s.strip())):
         if not riga.strip():
             continue
@@ -310,9 +335,9 @@ def _intestazione_tabella(t, y0):
         t.testo(s, x, y0 + 14, 8.5, bold=True, colore=NAVY, a="dx" if dx else "sx", spaziatura=.12)
     titolo(T("CODICE"), COL1, dx=False)
     titolo(T("DESCRIZIONE"), COL2, dx=False)
-    titolo("Q.TÀ", COL3)
+    titolo(T("Q.TÀ"), COL3)
     titolo(T("PREZZO"), COL4)
-    titolo("SC%", COL5)
+    titolo(T("SC%"), COL5)
     titolo(T("TOTALE"), COL6)
     t.linea(MARG_X, y0 + h, MARG_X + CONT_W, y0 + h, 1.5, ACCENTO)
     return y0 + h
@@ -329,7 +354,7 @@ def _riga(t, y0, indice, r, dettagli=""):
         t.testo(d, COL2, y0 + 14 + i * 12, 9, colore=TESTO2)
     for i, d in enumerate(det):
         t.testo(d, COL2, y0 + 14 + len(desc) * 12 + i * 10 - 1, 7.5, colore=TENUE)
-    t.testo(f"{numero(r.quantita)} {r.unitaMisura}", COL3, y0 + 14, 9, colore=TESTO2, a="dx")
+    t.testo(f"{numero(r.quantita)} {mostra(r.unitaMisura)}", COL3, y0 + 14, 9, colore=TESTO2, a="dx")
     t.testo(euro(r.prezzoUnitario), COL4, y0 + 14, 9, colore=TESTO2, a="dx")
     t.testo(f"{_intero(r.scontoPercentuale)}%" if r.scontoPercentuale > 0 else "—", COL5, y0 + 14, 9, colore=TESTO2,
             a="dx")

@@ -10,6 +10,7 @@ import tempfile
 import traceback
 from datetime import datetime, timezone
 
+os.environ.setdefault("TKCLIENTI_LINGUA", "it")  # le prove confrontano i testi italiani
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     from tkclienti import tk_coppia_nuvola as N  # noqa: E402

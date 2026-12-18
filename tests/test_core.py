@@ -10,6 +10,7 @@ import tempfile
 import time
 import traceback
 
+os.environ.setdefault("TKCLIENTI_LINGUA", "it")  # le prove confrontano i testi italiani
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tkclienti.archivio import CLIENTI, LISTINO, PREVENTIVI, Archivio, Avviso, apri_database  # noqa: E402

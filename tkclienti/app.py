@@ -25,9 +25,10 @@ from tkclienti.pagine_magazzino import PaginaArticolo, PaginaMagazzino
 from tkclienti.pagine_preventivi import PaginaModuloPreventivo, PaginaPreventivi, PaginaPreventivo
 from tkclienti.sincro import AccessoGoogle, Drive, ErroreRete, Frase, SincroClienti
 from tkclienti.sincronia import Sincronia
-from tkclienti.util import IS_LINUX, IS_WIN, Settings, cartella_licenze, create_desktop_shortcut, data_dir, \
+from tkclienti.util import APP_ROOT, IS_LINUX, IS_WIN, Settings, cartella_licenze, create_desktop_shortcut, data_dir, \
     is_installed, log_dir
-from tkclienti.lingua import T
+from tkclienti.lingua import LINGUA, QT, T, decimale
+from tkclienti.store import da_store
 
 BENVENUTO_RIGHE = (
     T("<b>Sul computer</b> restano clienti, listino e preventivi, nella cartella dei dati di tk-clienti."),
@@ -35,6 +36,13 @@ BENVENUTO_RIGHE = (
     "cartella di Dropbox, Google Drive o OneDrive del computer: tk-clienti legge e scrive solo quei file."),
     T("<b>In rete:</b> pietrodefilippis.it per aggiornamenti e statistiche (solo col sì qui sotto)."),
 )
+
+
+if da_store():  # dallo Store gli aggiornamenti li fa Windows
+    BENVENUTO_RIGHE = BENVENUTO_RIGHE[:2] + (
+        T("<b>In rete:</b> pietrodefilippis.it solo per le statistiche, e solo col sì qui sotto."),)
+
+TUTTO_OK = T("Tutto OK")
 
 
 def scrivi_log(testo):
@@ -48,7 +56,7 @@ def scrivi_log(testo):
 def dimensione(n):
     for u in ("byte", "KB", "MB", "GB"):
         if n < 1024 or u == "GB":
-            return f"{n:.0f} {u}" if u == "byte" else f"{n:.1f} {u}".replace(".", ",")
+            return f"{n:.0f} {u}" if u == "byte" else decimale(f"{n:.1f}") + f" {u}"
         n /= 1024
 
 
@@ -233,6 +241,12 @@ class Regista(QObject):
         return self.lavoro is not None
 
     @property
+    def da_ricollegare(self):
+        """Google non accetta più il collegamento: nelle Impostazioni compare «Ricollega Google Drive»."""
+        from tkclienti.sincro import RICOLLEGA
+        return self.esito in RICOLLEGA
+
+    @property
     def in_attesa(self):
         return self._attesa.isActive() or self._ancora
 
@@ -259,7 +273,7 @@ class Regista(QObject):
         info = None
         try:
             info = l()
-            esito = T("Tutto OK")
+            esito = TUTTO_OK
         except Frase as e:
             esito = str(e)
         except ErroreRete as e:
@@ -593,7 +607,7 @@ class MainWindow(QMainWindow):
             else:
                 self.barra_sync.setRange(0, 1)
                 self.barra_sync.setValue(0)
-                if r.esito == "Tutto OK":
+                if r.esito == TUTTO_OK:
                     u = self._intero("drive_ultima")
                     testo = T("Sincronizzato con Google Drive") + (f" · {data_ora(u)}" if u else "")
                 else:
@@ -909,8 +923,9 @@ class MainWindow(QMainWindow):
                                               "Google Drive, nella cartella che scegli del tuo Drive (tk-clienti non "
                                               "vede gli altri tuoi file)."))],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
-            su_aggiornamenti=lambda: self.check_updates(True),
-            su_icona_desktop=self._icona_desktop if IS_WIN else None,
+            # Microsoft Store: aggiornamenti e icone del programma li gestisce Windows
+            su_aggiornamenti=None if da_store() else lambda: self.check_updates(True),
+            su_icona_desktop=self._icona_desktop if IS_WIN and not da_store() else None,
             altrove=(T("C'è anche per Android e iPhone"), "https://pietrodefilippis.it/app/"), parent=self).exec()
 
     def _icona_desktop(self):
@@ -928,6 +943,8 @@ class MainWindow(QMainWindow):
             self.update_btn.setText(T("Aggiorna a {0}", versione))
 
     def check_updates(self, manuale):
+        if da_store():
+            return
         if self.check_thread is not None and self.check_thread.isRunning():
             return
         if not manuale and time.time() - float(self.impostazioni.value("last_check", 0)) < updater.CHECK_INTERVAL:
@@ -1008,7 +1025,7 @@ class MainWindow(QMainWindow):
                 scrivi_log(f"download aggiornamento: {msg}")
                 avviso(self, T("Aggiornamento non riuscito: controlla la connessione e riprova."))
         prog.annullato.connect(t.cancel)
-        t.progress.connect(lambda d, tot: prog.avanzamento(d, tot, f"{dimensione(int(d))} di {dimensione(int(tot))}"))
+        t.progress.connect(lambda d, tot: prog.avanzamento(d, tot, T("{0} di {1}", dimensione(int(d)), dimensione(int(tot)))))
         t.ok.connect(ok)
         t.failed.connect(ko)
         t.start()
@@ -1070,15 +1087,20 @@ def _prepara_app():
     app.setStyleSheet(stile_completo() + stile_caselle_globale())
     import PySide6
     from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
-    QLocale.setDefault(QLocale(QLocale.Language.Italian, QLocale.Country.Italy))
+    # finestre standard di Qt (pulsanti, calendario, stampa) nella lingua del programma: l'inglese è già il loro
+    QLocale.setDefault(QLocale(QT[LINGUA]))
     tr = QTranslator(app)
     for cartella in (os.path.join(os.path.dirname(PySide6.__file__), "translations"),
-                     QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
-        if tr.load("qtbase_it", cartella):
+                     QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath),
+                     os.path.join(APP_ROOT, "assets")):  # assets: programma compilato per lo Store
+        if LINGUA != "en" and tr.load("qtbase_" + {"zh": "zh_CN"}.get(LINGUA, LINGUA), cartella):
             app.installTranslator(tr)
             break
     if IS_WIN:
-        app.setFont(QFont("Segoe UI", 10))
+        f = QFont("Segoe UI", 10)
+        if LINGUA == "zh":  # senza, Windows può scegliere un carattere giapponese per il cinese
+            f.setFamilies(["Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei"])
+        app.setFont(f)
     app.setWindowIcon(QIcon(render_icon(256)))
     return app
 

@@ -6,7 +6,7 @@ import re
 
 from tkclienti.campi_cliente import campi_compilati, leggi_campi
 from tkclienti.formati import euro, numero
-from tkclienti.lingua import T
+from tkclienti.lingua import T, mostra
 
 # i dati fissi dell'articolo: chiave → nome
 CAMPI_FISSI_LISTINO = {
@@ -16,7 +16,7 @@ CAMPI_FISSI_LISTINO = {
     "prezzo_listino": T("Prezzo di listino"),
     "prezzo_rivenditore": T("Prezzo rivenditore"),
     "giacenza": T("Giacenza"),
-    "unita_misura": "U.M.",
+    "unita_misura": T("U.M."),
     "ean13": T("EAN13"),
     "pagina": T("Pagina"),
 }
@@ -73,9 +73,9 @@ def valore_campo_listino(a, chiave):
     if chiave == "pagina":
         return "" if a.pagina is None else str(a.pagina)
     if chiave == "giacenza":
-        return f"{numero(a.giacenza)} {a.unitaMisura}" if a.giacenza != 0 else ""
+        return f"{numero(a.giacenza)} {mostra(a.unitaMisura)}" if a.giacenza != 0 else ""
     if chiave == "unita_misura":
-        return a.unitaMisura
+        return mostra(a.unitaMisura)
     if not e_colonna(chiave) or not a.campi:
         return ""
     nome = chiave_confronto(nome_campo_listino(chiave))

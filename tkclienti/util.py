@@ -44,11 +44,87 @@ def _writable_dir(path):
         return False
 
 
+def _da_store():
+    from tkclienti.store import da_store
+    return da_store()
+
+
+def _dati_del_sito():
+    """Le cartelle «Dati» dove può stare la versione scaricata dal sito su questo computer."""
+    trovate = []
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Uninstall\tk-clienti") as k:
+            trovate.append(os.path.join(winreg.QueryValueEx(k, "InstallLocation")[0], "Dati"))
+    except (ImportError, OSError):
+        pass
+    locale = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    trovate.append(os.path.join(locale, "Programs", APP_TITLE, "Dati"))
+    try:
+        # cartella scelta da chi l'ha scaricata: tk-clienti la scrive per tk-note («…\\app\\run.py»)
+        from tkclienti import tk_coppia
+        with open(os.path.join(tk_coppia.cartella(), APP_TITLE + ".json"), encoding="utf-8") as fh:
+            for pezzo in json.load(fh).get("comando") or []:
+                if str(pezzo).lower().endswith("run.py"):
+                    app = os.path.dirname(os.path.abspath(pezzo))
+                    trovate += [os.path.join(os.path.dirname(app), "Dati"), os.path.join(app, "Dati")]
+    except (OSError, ValueError, AttributeError):
+        pass
+    trovate.append(os.path.join(os.path.expanduser("~"), "Documents", APP_TITLE))  # riserva di data_dir()
+    return trovate
+
+
+def _dati_store():
+    """Versione del Microsoft Store: la cartella dei dati.
+    1. quella già scelta in un avvio di prima (cartella-dati.txt), se c'è ancora;
+    2. %LOCALAPPDATA%\\tk-clienti, se ci sono già i dati;
+    3. la cartella «Dati» della versione scaricata dal sito: chi passa allo Store ritrova clienti, preventivi,
+       impostazioni e collegamento a Google Drive (è lo stesso computer, non un dispositivo nuovo);
+    4. altrimenti %LOCALAPPDATA%\\tk-clienti, nuova.
+    Il pacchetto non virtualizza le scritture (AppxManifest.xml, unvirtualizedResources): sono cartelle vere, le
+    stesse che vedono la versione del sito ed Esplora file, e la disinstallazione non le cancella."""
+    propria = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local"),
+                           APP_TITLE)
+    nota = os.path.join(propria, "cartella-dati.txt")
+    db = "tk_clienti.db"  # archivio.NOME_DATABASE
+
+    def buona(c):
+        return os.path.isfile(os.path.join(c, db)) and _writable_dir(c)
+    try:
+        with open(nota, encoding="utf-8") as fh:
+            c = fh.read().strip()
+        if c and buona(c):
+            return c
+    except OSError:
+        pass
+    if os.path.isfile(os.path.join(propria, db)):
+        return propria
+    for c in _dati_del_sito():
+        if buona(c):
+            try:
+                os.makedirs(propria, exist_ok=True)
+                with open(nota, "w", encoding="utf-8") as fh:
+                    fh.write(c)
+            except OSError:
+                pass
+            return c
+    return propria
+
+
+_DATI = []
+
+
 def data_dir():
-    """Clienti, listino, preventivi e impostazioni. Windows: «Dati» accanto ad «app». Mac: Application Support.
+    """Clienti, listino, preventivi e impostazioni. Windows: «Dati» accanto ad «app» (Microsoft Store: vedi
+    _dati_store). Mac: Application Support.
     Linux: ~/.local/share/tk-clienti. Gli aggiornamenti non la toccano. TKCLIENTI_DATA la sostituisce (test)."""
     if os.environ.get("TKCLIENTI_DATA"):
         path = os.environ["TKCLIENTI_DATA"]
+    elif IS_WIN and _da_store():
+        if not _DATI:
+            _DATI.append(_dati_store())
+        path = _DATI[0]
     elif IS_MAC:
         path = os.path.join(os.path.expanduser("~"), "Library", "Application Support", APP_TITLE)
     elif IS_LINUX:
@@ -107,10 +183,11 @@ def apri_percorso(path):
 def install_linux_menu():
     """Linux: voce «tk-clienti» nel menu delle applicazioni con l'icona (si corregge da sola se l'AppImage
     viene spostato, sparisce se viene cancellato)."""
+    from tkclienti.lingua import T  # qui e non in cima: lingua.py legge le impostazioni da questo modulo
     icon = os.path.join(getattr(sys, "_MEIPASS", APP_ROOT), "assets", "tk-clienti-512.png")
     return tk_linux.installa_menu(LINUX_DESKTOP_ID, APP_TITLE,
-                                  "Clienti, listino e preventivi in PDF (TecnikGeek)", "Office;Utility;", icon,
-                                  nome_generico="Clienti e preventivi",
+                                  T("Clienti, listino e preventivi in PDF (TecnikGeek)"), "Office;Utility;", icon,
+                                  nome_generico=T("Clienti e preventivi"),
                                   parole="clienti;preventivi;listino;magazzino;pdf;excel;commissioni;")
 
 
@@ -146,6 +223,7 @@ def create_desktop_shortcut():
         raise RuntimeError("disponibile solo su Windows")
     import ctypes
     from tkclienti import collegamenti
+    from tkclienti.lingua import T
     buf = ctypes.create_unicode_buffer(260)
     ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)  # Desktop dell'utente
     exe = os.path.join(APP_ROOT, "python", "pythonw.exe")
@@ -153,5 +231,5 @@ def create_desktop_shortcut():
         exe = sys.executable
     lnk = os.path.join(buf.value, APP_TITLE + ".lnk")
     collegamenti.scrivi(lnk, exe, f'"{os.path.join(APP_ROOT, "run.py")}"', APP_ROOT,
-                        "Clienti, listino e preventivi in PDF", os.path.join(APP_ROOT, "assets", "tk-clienti.ico"))
+                        T("Clienti, listino e preventivi in PDF"), os.path.join(APP_ROOT, "assets", "tk-clienti.ico"))
     return lnk

@@ -13,7 +13,7 @@ from tkclienti import ACCENTO, ACCENTO_SCURO
 from tkclienti.campi_listino import campi_scelti
 from tkclienti.comuni import (ROSSO_CHIARO, VERDE, VERDE_SCURO, Campo, Pagina, apri_url, avatar, card,
                               casella_ricerca, codice_articolo, colonne, griglia_campi, info_riga, nota_ambra,
-                              pilla_stato, scegli_data, titolo_card)
+                              nome_stato, pilla_stato, scegli_data, titolo_card)
 from tkclienti.formati import data, euro, leggi_numero, numero, per_campo, percentuale
 from tkclienti.grafica import (GRIGIO_300, GRIGIO_500, NAVY, ROSSO, StatoVuoto, TkDialog, avviso, conferma, ic, mini,
                                pulsante, scegli)
@@ -21,7 +21,7 @@ from tkclienti.modelli import (BASE_TOTALE, STATI_PREVENTIVO, Preventivo, RigaPr
                                commissione_preventivo, percentuale_effettiva)
 from tkclienti.pagine_clienti import riga_preventivo
 from tkclienti.util import apri_percorso, cartella_documenti_utente
-from tkclienti.lingua import T
+from tkclienti.lingua import LINGUA, T, mostra
 
 
 # ───────────────────────── elenco ─────────────────────────
@@ -162,7 +162,7 @@ class PaginaPreventivo(Pagina):
         q = QUrl.toPercentEncoding
         corpo = q(T("Buongiorno {0},\n\nin allegato il preventivo richiesto.\n\nCordiali saluti", saluto)).data().decode()
         copia_file_negli_appunti(percorso)
-        apri_url(f"mailto:{c.email}?subject={q(T('Preventivo ') + p.numero).data().decode()}&body={corpo}")
+        apri_url(f"mailto:{c.email}?subject={q(T('Preventivo {0}', p.numero)).data().decode()}&body={corpo}")
         avviso(self.ctx.finestra, T("Si apre il programma della posta. Il PDF è già copiato: nel messaggio premi "
                                   "Ctrl+V (sul Mac Cmd+V) per allegarlo, poi invia."), T("PDF pronto da incollare"), "ok")
 
@@ -180,7 +180,7 @@ class PaginaPreventivo(Pagina):
 
     def _cambia_stato(self, p):
         nuovo = scegli(self.ctx.finestra, T("Stato del preventivo"),
-                       [(s, "spunta" if s == p.stato else "preventivo", s.capitalize()) for s in STATI_PREVENTIVO],
+                       [(s, "spunta" if s == p.stato else "preventivo", nome_stato(s)) for s in STATI_PREVENTIVO],
                        p.stato)
         if nuovo and nuovo != p.stato:
             self.ctx.archivio.cambia_stato(p, nuovo)
@@ -333,7 +333,7 @@ def _riga_vista(r):
     h.addWidget(t, 1)
     v.addLayout(h)
     h2 = QHBoxLayout()
-    s = QLabel(f"{numero(r.quantita)} {r.unitaMisura} × {euro(r.prezzoUnitario)}"
+    s = QLabel(f"{numero(r.quantita)} {mostra(r.unitaMisura)} × {euro(r.prezzoUnitario)}"
                f"{f' − {percentuale(r.scontoPercentuale)}%' if r.scontoPercentuale > 0 else ''}")
     s.setObjectName("piccolo")
     h2.addWidget(s, 1)
@@ -345,6 +345,16 @@ def _riga_vista(r):
 
 
 # ───────────────────────── modulo ─────────────────────────
+
+def iva_predefinita(archivio):
+    """L'IVA di un preventivo nuovo: 22 in italiano, come sul telefono; nelle altre lingue quella dell'ultimo
+    preventivo, altrimenti l'aliquota ordinaria più comune dove si parla quella lingua (si può sempre cambiare)."""
+    if LINGUA == "it":
+        return 22.0
+    if archivio.preventivi:
+        return max(archivio.preventivi, key=lambda p: p.data).ivaPercentuale
+    return {"en": 20.0, "fr": 20.0, "es": 21.0, "ru": 22.0, "zh": 13.0}[LINGUA]
+
 
 class _EditorRiga(QWidget):
     """Una riga del preventivo con quantità, prezzo e sconto modificabili."""
@@ -369,9 +379,9 @@ class _EditorRiga(QWidget):
         v.addLayout(h)
         g = QHBoxLayout()
         g.setSpacing(8)
-        self.qta = Campo("Q.tà", per_campo(r.quantita), numeri=True)
+        self.qta = Campo(T("Q.tà"), per_campo(r.quantita), numeri=True)
         self.prezzo = Campo(T("Prezzo €"), per_campo(r.prezzoUnitario), numeri=True)
-        self.sconto = Campo("Sc. %", per_campo(r.scontoPercentuale) if r.scontoPercentuale > 0 else "", numeri=True)
+        self.sconto = Campo(T("Sc. %"), per_campo(r.scontoPercentuale) if r.scontoPercentuale > 0 else "", numeri=True)
         for c, f in ((self.qta, 8), (self.prezzo, 11), (self.sconto, 8)):
             c.cambiato.connect(self._cambio)
             g.addWidget(c, f)
@@ -417,9 +427,9 @@ class PaginaModuloPreventivo(Pagina):
         self.azioni.addWidget(self.b_salva)
         # il prossimo numero già scritto: si può cambiare (es. per continuare la numerazione di prima)
         self.numero = Campo(T("Numero"), self.testa_p.numero if not self.nuovo else a.genera_numero(),
-                            suggerimento="Es. 2026-001")
+                            suggerimento=T("Es. 2026-001"))
         self.numero.cambiato.connect(lambda _: self.numero.errore(""))
-        self.iva = Campo(T("IVA %"), per_campo(self.testa_p.ivaPercentuale) if not self.nuovo else "22", numeri=True)
+        self.iva = Campo(T("IVA %"), per_campo(self.testa_p.ivaPercentuale if not self.nuovo else iva_predefinita(a)), numeri=True)
         self.sconto = Campo(T("Sconto %"), per_campo(self.testa_p.scontoGlobale) if not self.nuovo else "0", numeri=True)
         self.note = Campo(T("Note"), self.testa_p.note, righe=3, suggerimento=T("Condizioni di pagamento, tempi di "
                                                                            "consegna…"))
