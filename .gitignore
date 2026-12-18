@@ -10,3 +10,8 @@ tests/*.png
 tests/*.txt
 tests/*.csv
 tkclienti/_oauth.py
+compilato/
+msix/
+msix-risorse/
+msix-priconfig.xml
+prove/
