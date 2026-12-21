@@ -28,6 +28,7 @@ python tests/test_coppia_nuvola.py
 
 echo "== icona"
 python tools_make_icon.py --iconset
+QT_QPA_PLATFORM=offscreen python mac/margine_icona.py assets/tk-clienti.iconset
 iconutil -c icns assets/tk-clienti.iconset -o assets/tk-clienti.icns
 
 echo "== app"

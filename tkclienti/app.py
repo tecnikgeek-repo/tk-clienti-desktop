@@ -1078,7 +1078,8 @@ def _prepara_app():
             break
     if IS_WIN:
         app.setFont(QFont("Segoe UI", 10))
-    app.setWindowIcon(QIcon(render_icon(256)))
+    if sys.platform != "darwin":  # sul Mac il Dock usa l'icona del pacchetto, quella col margine giusto
+        app.setWindowIcon(QIcon(render_icon(256)))
     return app
 
 
