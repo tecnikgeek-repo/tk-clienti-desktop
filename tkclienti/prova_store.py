@@ -49,6 +49,17 @@ def run(fase, cartella):
         prova("scrive_dati", lambda: archivio.salva_cliente(Cliente(nome="Prova", cognome="Store àèìòù")) > 0)
     else:
         prova("dati_conservati", lambda: {"Rossi", "Store àèìòù"} <= clienti())
+    def icona():
+        """Dentro il pacchetto: identità dell'app e collegamento sul Desktop (creato e subito cancellato)."""
+        from tkclienti import tk_icona_store
+        if not tk_icona_store.id_app():
+            return False
+        f = tk_icona_store.crea("tk-clienti-prova", "prova")
+        ok = os.path.isfile(f)
+        if ok:
+            os.remove(f)
+        return ok
+    prova("icona_desktop", icona)
     prova("certificati", lambda: len(sincro._contesto_ssl().get_ca_certs()) > 50)
 
     def segreti():

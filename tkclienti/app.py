@@ -29,6 +29,7 @@ from tkclienti.util import APP_ROOT, IS_LINUX, IS_WIN, Settings, cartella_licenz
     is_installed, log_dir
 from tkclienti.lingua import LINGUA, QT, T, decimale
 from tkclienti.store import da_store
+from tkclienti import tk_icona_store
 
 BENVENUTO_RIGHE = (
     T("<b>Sul computer</b> restano clienti, listino e preventivi, nella cartella dei dati di tk-clienti."),
@@ -302,6 +303,9 @@ class Regista(QObject):
         self.esito = ""
         self._attesa.stop()
         self.cambiato.emit()
+
+
+ICONA_STORE = ("tk-clienti", "tk-clienti - clienti, listino e preventivi")
 
 
 class MainWindow(QMainWindow):
@@ -923,12 +927,21 @@ class MainWindow(QMainWindow):
                                               "Google Drive, nella cartella che scegli del tuo Drive (tk-clienti non "
                                               "vede gli altri tuoi file)."))],
             url_sorgente=URL_SORGENTE, cartella_licenze=cartella_licenze(),
-            # Microsoft Store: aggiornamenti e icone del programma li gestisce Windows
+            # Microsoft Store: gli aggiornamenti li gestisce Windows; l'icona sul Desktop la fa tk_icona_store
             su_aggiornamenti=None if da_store() else lambda: self.check_updates(True),
-            su_icona_desktop=self._icona_desktop if IS_WIN and not da_store() else None,
+            su_icona_desktop=self._icona_desktop if IS_WIN else None,
             altrove=(T("C'è anche per Android e iPhone"), "https://pietrodefilippis.it/app/"), parent=self).exec()
 
     def _icona_desktop(self):
+        if da_store():
+            try:
+                tk_icona_store.crea(*ICONA_STORE)
+            except OSError as exc:
+                scrivi_log(f"icona sul Desktop: {exc!r}")
+                avviso(self, T("Non riesco a creare l'icona sul Desktop: riprova, oppure apri il programma dal menu Start."))
+                return
+            avviso(self, T("Icona creata sul Desktop."), tipo="ok")
+            return
         try:
             path = create_desktop_shortcut()
         except Exception as exc:  # noqa: BLE001
@@ -1143,4 +1156,6 @@ def main():
         win.check_updates(False)
         pro.invito(win)
     QTimer.singleShot(300, primo_avvio)
+    if da_store():  # icona sul Desktop una volta sola; il segno sta nei dati privati del pacchetto (LocalState)
+        QTimer.singleShot(3000, lambda: tk_icona_store.primo_avvio(*ICONA_STORE))
     sys.exit(app.exec())
