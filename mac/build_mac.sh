@@ -14,7 +14,7 @@ $PY -m venv .venv-mac
 # shellcheck disable=SC1091
 source .venv-mac/bin/activate
 python -m pip install --quiet --upgrade pip
-python -m pip install --quiet "pyside6-essentials==6.11.*" certifi pyinstaller
+python -m pip install --quiet "pyside6-essentials==6.9.3" certifi pyinstaller
 
 # accesso a Google Drive: tkclienti/_oauth.py lo scrive il workflow dal segreto TK_CLIENTI_OAUTH (mai nel repo)
 [ -f tkclienti/_oauth.py ] || { echo "MANCA tkclienti/_oauth.py (client OAuth desktop)"; exit 1; }
@@ -42,6 +42,8 @@ for f in COPYING-AGPL-3.0.txt COMPONENTI.txt LGPL-3.0.txt; do
     [ -f "$APP/Contents/Resources/licenze/$f" ] || [ -f "$APP/Contents/Frameworks/licenze/$f" ] \
         || { echo "MANCA licenze/$f NELL'APP"; exit 1; }
 done
+# Qt 6.9 e non più nuovo: è l'ultimo che va su macOS 12 (dal 6.10 serve macOS 13)
+python mac/controlla_macos_minimo.py "$APP"
 codesign --force --deep --sign - "$APP"
 
 echo "== selftest"
